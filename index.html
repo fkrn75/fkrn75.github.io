@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fkrn75 · 문서 보관소</title>
+<style>
+  :root{
+    --bg:#0f1220; --card:#1a1e33; --card2:#222741;
+    --text:#e8eaf3; --muted:#9aa0bf; --accent:#7c9cff; --line:#2a2f4a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:linear-gradient(160deg,#0f1220,#141834 70%);
+    color:var(--text); min-height:100vh;
+    font-family:-apple-system,"Segoe UI",Roboto,"Malgun Gothic","맑은 고딕",sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:64px 20px 80px}
+  header h1{font-size:1.9rem; margin:0 0 6px; letter-spacing:-.02em}
+  header p{color:var(--muted); margin:0 0 40px}
+  .list{display:flex; flex-direction:column; gap:16px}
+  a.card{
+    display:block; text-decoration:none; color:inherit;
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:20px 22px; transition:transform .12s ease, background .12s ease, border-color .12s ease;
+  }
+  a.card:hover{transform:translateY(-2px); background:var(--card2); border-color:var(--accent)}
+  .card .t{font-size:1.15rem; font-weight:600; margin:0 0 4px}
+  .card .d{color:var(--muted); font-size:.92rem; margin:0}
+  .card .meta{margin-top:10px; font-size:.8rem; color:var(--accent); word-break:break-all}
+  footer{margin-top:48px; color:var(--muted); font-size:.82rem; border-top:1px solid var(--line); padding-top:20px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>문서 보관소</h1>
+      <p>개인 작업기록 · 정리 문서 모음</p>
+    </header>
+
+    <div class="list">
+      <a class="card" href="./truss-tilt-record/">
+        <p class="t">트러스 측정과 절대 tilt 복원</p>
+        <p class="d">무대조명 역설계 — 트러스 높이·깊이 실측과 tilt 시계열 절대화 작업기록 (2026-07-05)</p>
+        <p class="meta">fkrn75.github.io/truss-tilt-record/</p>
+      </a>
+
+      <a class="card" href="./sprite-garden/">
+        <p class="t">AI와 가우시안 스플랫으로 3D 월드 만들기</p>
+        <p class="d">Sprite Garden — 영상 내용 정리</p>
+        <p class="meta">fkrn75.github.io/sprite-garden/</p>
+      </a>
+    </div>
+
+    <footer>
+      새 문서는 이 저장소에 폴더로 추가하면 자동으로 여기에 링크됩니다.
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI와 가우시안 스플랫으로 3D 월드 만들기 — 영상 정리</title>
+<style>
+/* ============================================================
+   사내 문서 디자인 시스템 (doc-style) — 인라인
+   ============================================================ */
+:root{
+  --accent:#2b4c8c; --accent-soft:#eef2fb; --accent-line:#c7d3ee;
+  --head-from:#2b4c8c; --head-to:#16294d;
+  --ink:#1c2230; --ink-soft:#4a5568; --muted:#6b7280;
+  --line:#e3e7ef; --bg:#f4f6fa; --card:#ffffff;
+  --ok:#1f7a4d; --ok-soft:#e8f5ee; --warn:#b25b1b; --warn-soft:#fdf0e6;
+  --radius:14px; --maxw:920px;
+}
+*{box-sizing:border-box;}
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;
+  line-height:1.7; font-size:clamp(15px,1.6vw,16.5px);
+  -webkit-font-smoothing:antialiased; word-break:keep-all;
+}
+.wrap{ max-width:var(--maxw); margin:0 auto; padding:28px 20px 64px; }
+header.doc{
+  background:linear-gradient(135deg,var(--head-from) 0%,var(--head-to) 100%);
+  color:#fff; border-radius:var(--radius); padding:32px 34px 28px;
+  box-shadow:0 6px 22px rgba(20,40,90,.20);
+}
+header.doc .eyebrow{ color:rgba(255,255,255,.82); font-weight:700; font-size:.8rem; letter-spacing:.14em; text-transform:uppercase; margin:0 0 8px; }
+header.doc h1{ margin:0 0 6px; color:#fff; font-size:clamp(1.55rem,3.6vw,2.05rem); font-weight:800; letter-spacing:-.01em; line-height:1.3; }
+header.doc .subtitle{ margin:0 0 22px; color:rgba(255,255,255,.86); font-size:1rem; }
+.meta{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 28px; font-size:.92rem; }
+.meta .cell{ display:flex; gap:10px; align-items:baseline; }
+.meta .k{ color:rgba(255,255,255,.7); font-size:.82rem; font-weight:700; flex:0 0 auto; min-width:58px; letter-spacing:.02em; }
+.meta .v{ color:#fff; font-weight:500; }
+main{ margin-top:22px; }
+section.card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:24px 28px; margin:0 0 18px; box-shadow:0 1px 3px rgba(20,30,60,.04);
+}
+section.card > h2{ margin:0 0 14px; font-size:1.18rem; font-weight:800; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
+section.card > h2 .num{
+  flex:0 0 auto; width:26px; height:26px; background:var(--accent-soft); color:var(--accent);
+  border-radius:8px; font-size:.85rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center;
+}
+h3{ font-size:1rem; font-weight:700; margin:18px 0 6px; color:var(--accent); }
+p{ margin:0 0 10px; color:var(--ink-soft); }
+ul,ol{ margin:0 0 4px; padding-left:1.15em; }
+li{ margin:0 0 8px; color:var(--ink-soft); }
+li::marker{ color:var(--accent-line); }
+strong{ color:var(--ink); font-weight:700; }
+.summary{ border-left:4px solid var(--accent); }
+.summary p{ color:var(--ink); font-size:1.02rem; margin-bottom:0; }
+code{
+  font-family:ui-monospace,"Cascadia Code","D2Coding",Consolas,monospace;
+  font-size:.88em; background:var(--accent-soft); color:var(--accent);
+  padding:.12em .44em; border-radius:6px;
+}
+.callout{ border-radius:var(--radius); padding:13px 16px 13px 18px; margin:14px 0 4px; border:1px solid; font-size:.96rem; }
+.callout strong{ display:block; margin-bottom:3px; }
+.callout.info{ background:var(--accent-soft); border-color:var(--accent-line); }
+.callout.info, .callout.info p{ color:#26406f; }
+.callout.warn{ background:var(--warn-soft); border-color:#f3d9c0; }
+.callout.warn, .callout.warn p{ color:#7a3f12; }
+.callout p{ margin:0; }
+.checklist{ background:var(--ok-soft); border:1px solid #cfe8d9; border-radius:var(--radius); }
+.checklist > h2 .num{ background:#d3ecdf; color:var(--ok); }
+.checklist ul{ list-style:none; padding-left:0; margin:0; }
+.checklist li{ position:relative; padding-left:30px; margin-bottom:10px; color:var(--ink); }
+.checklist li::before{ content:"✓"; position:absolute; left:4px; top:0; color:var(--ok); font-weight:800; }
+.checklist li:last-child{ margin-bottom:0; }
+.table-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+table.spec{ width:100%; border-collapse:collapse; font-size:.95rem; }
+table.spec th,table.spec td{ text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+table.spec thead th{
+  background:var(--accent-soft); color:var(--accent); font-size:.82rem; font-weight:700;
+  letter-spacing:.02em; border-bottom:1px solid var(--accent-line);
+}
+table.spec tbody tr:last-child td{ border-bottom:none; }
+table.spec .key{ font-weight:700; color:var(--ink); white-space:nowrap; }
+.tag{ display:inline-block; font-size:.78rem; font-weight:700; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); white-space:nowrap; }
+footer.doc{ margin-top:24px; color:var(--muted); font-size:.84rem; text-align:center; line-height:1.6; }
+footer.doc a{ color:var(--accent); }
+.note{ margin-top:8px; font-size:.8rem; color:var(--muted); }
+
+/* ---------- 다이어그램 (공통) ---------- */
+.fig{ margin:8px 0 6px; }
+.fig svg{ width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:12px; background:#fbfcfe; }
+.fig figcaption{ margin-top:8px; font-size:.85rem; color:var(--muted); text-align:center; }
+.diagram .b{ fill:#eef2fb; stroke:#c7d3ee; stroke-width:1.5; }
+.diagram .bh{ fill:#2b4c8c; stroke:#16294d; stroke-width:1.5; }
+.diagram .bg{ fill:#e8f5ee; stroke:#cfe8d9; stroke-width:1.5; }
+.diagram .bw{ fill:#fdf0e6; stroke:#f3d9c0; stroke-width:1.5; }
+.diagram .t{ fill:#1c2230; font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:15px; font-weight:700; }
+.diagram .ts{ fill:#4a5568; font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:12.5px; font-weight:500; }
+.diagram .tw{ fill:#ffffff; font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:15px; font-weight:800; }
+.diagram .tws{ fill:rgba(255,255,255,.85); font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:12px; font-weight:500; }
+.diagram .cap{ fill:#2b4c8c; font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:12.5px; font-weight:800; letter-spacing:.06em; }
+.diagram .ln{ stroke:#9db3dd; stroke-width:1.8; fill:none; }
+.diagram .lbl{ fill:#6b7280; font-family:"Pretendard","Malgun Gothic",sans-serif; font-size:11.5px; font-weight:600; }
+
+@media screen and (max-width:640px){
+  .wrap{ padding:18px 14px 48px; }
+  header.doc{ padding:24px 20px 22px; }
+  section.card{ padding:18px 18px; }
+  .meta{ grid-template-columns:1fr; gap:8px; }
+  table.spec{ min-width:460px; }
+}
+@media print{
+  @page{ size:A4; margin:14mm; }
+  html,body{ background:#fff; color:#000; font-size:10.5pt; line-height:1.55; }
+  .wrap{ max-width:none; margin:0; padding:0; }
+  header.doc,section.card{ box-shadow:none; }
+  section.card{ border:1px solid #c9cfdb; border-radius:8px; padding:14px 16px; margin-bottom:10px; }
+  header.doc{ border-radius:8px; padding:18px 20px; }
+  header.doc, section.card > h2 .num, .checklist, .tag, table.spec thead th, .summary, .callout, code, .fig svg{
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  p, li, .callout, .meta, .meta .cell, h3, .fig{ break-inside:avoid; page-break-inside:avoid; }
+  table.spec tr{ break-inside:avoid; page-break-inside:avoid; }
+  header.doc, .summary, .checklist, .callout, .fig{ break-inside:avoid; page-break-inside:avoid; }
+  h2,h3{ break-after:avoid; page-break-after:avoid; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="doc">
+    <p class="eyebrow">NVIDIA OMNIVERSE 라이브 스트림 · 영상 정리</p>
+    <h1>AI와 가우시안 스플랫으로 3D 월드 만들기</h1>
+    <p class="subtitle">브라우저에서 돌아가는 인터랙티브 포트폴리오 — SCAD 학생팀의 <strong style="color:#fff">Sprite Garden</strong></p>
+    <div class="meta">
+      <div class="cell"><span class="k">원본</span><span class="v">How to Build a 3D World With AI &amp; Gaussian Splatting</span></div>
+      <div class="cell"><span class="k">채널</span><span class="v">NVIDIA Omniverse (라이브 스트림)</span></div>
+      <div class="cell"><span class="k">길이</span><span class="v">약 65분</span></div>
+      <div class="cell"><span class="k">프로젝트</span><span class="v">Sprite Garden · splatgarden.com</span></div>
+      <div class="cell"><span class="k">제작</span><span class="v">SCAD(사바나 예술대학) 학생 7인 팀</span></div>
+      <div class="cell"><span class="k">정리일</span><span class="v">2026-07-06</span></div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 0. 한 눈에 보기 -->
+    <section class="card summary">
+      <p><strong>한 줄 요약 —</strong> NVIDIA Omniverse 라이브 방송에 SCAD 학생팀이 출연해, <strong>3D 가우시안 스플랫(3DGS)</strong>으로 만든 정원 씬을 <strong>설치 없이 웹 브라우저에서</strong> 돌리고 <strong>손동작(핸드 제스처)</strong>으로 탐색하는 인터랙티브 포트폴리오 <strong>Sprite Garden</strong>을 시연·해설한 영상입니다. Unreal Engine·Houdini·AI 스타일화 도구로 에셋을 만들고, 이를 3DGS로 변환한 뒤 <strong>Spark 렌더러 + Three.js</strong> 기반 4개 레이어의 WebGL 앱으로 완성한 것이 핵심입니다.</p>
+    </section>
+
+    <!-- 1. 배경 -->
+    <section class="card">
+      <h2><span class="num">1</span>이 영상은 무엇인가</h2>
+      <p>NVIDIA Omniverse 팀이 진행하는 정기 라이브 스트림으로, 진행자 Edmar와 Ashley Goldstein이 <strong>SCAD(Savannah College of Art and Design, 사바나 예술대학)</strong>의 교수진·학생을 초대해 학생 프로젝트를 소개합니다. 방송 초반에는 매주 내부 프로젝트를 짧게 보여주는 <em>Build of the Week</em> 코너(이번 주는 Omniverse로 만든 콘셉트카)가 있었고, 본편은 SCAD 학생들의 <strong>Sprite Garden</strong> 프로젝트입니다.</p>
+      <h3>SCAD은 어떤 학교인가</h3>
+      <ul>
+        <li><strong>STEAM 교육</strong> — 과학·기술·공학에 예술(Art)의 창의성을 더하는 커리큘럼을 강조합니다.</li>
+        <li><strong>산업 연계</strong> — 2015년 Google과 협업해 <strong>세계 최초의 UX 디자인 BFA(학사) 과정</strong>을 4개월 만에 개설했고, 이후 L'Oréal 등과도 맞춤형 과정을 만들었습니다. 학생들이 포춘 500대 기업의 실제 프로젝트에 참여합니다.</li>
+        <li><strong>실물 제작 역량</strong> — 애틀랜타·사바나 캠퍼스의 학제 간 팀이 1년 안에 <strong>도로 주행이 가능한 전기차(EV) 2대</strong>를 직접 설계·제작한 사례도 소개됩니다.</li>
+      </ul>
+      <p>이번 프로젝트는 Deborah Fowler 교수 팀의 학생 7명이 진행했으며, NVIDIA가 <strong>Blackwell GPU</strong>를, SideFX가 <strong>Houdini</strong>를 지원했습니다.</p>
+    </section>
+
+    <!-- 2. Sprite Garden 이란 -->
+    <section class="card">
+      <h2><span class="num">2</span>Sprite Garden 이란?</h2>
+      <p>팀원마다 관심 분야(식물 생성, 시뮬레이션, 실시간 그래픽 등)가 달랐는데, 이 모든 연구 결과를 <strong>하나의 환경 안에 맥락과 함께 모아두자</strong>는 아이디어에서 출발했습니다. 그렇게 만들어진 것이 <strong>실시간 인터랙티브 포트폴리오</strong> Sprite Garden(<code>splatgarden.com</code>)입니다.</p>
+      <ul>
+        <li><strong>언제 어디서나, 어떤 기기로나</strong> 접속 — 전용 설치 없이 웹 브라우저에서 실행됩니다(휴대폰에서도 작동).</li>
+        <li><strong>손동작으로 이동</strong> — 마우스·키보드 대신 핸드 제스처로 공간을 자유롭게 돌아다니며, 모든 에셋을 어떤 각도·거리에서든 볼 수 있습니다.</li>
+        <li><strong>클릭하면 정보가 열림</strong> — 각 에셋을 클릭하면 사용한 소프트웨어·기법과 전체 기술 분해(breakdown)를 확인할 수 있습니다.</li>
+        <li><strong>세 부류의 관객</strong>을 모두 겨냥 — 기술 청중, 동료 아티스트(파이프라인·기법 심화), 그리고 어린이나 부모님 같은 일반인(인터랙티브 이펙트를 그냥 즐기기).</li>
+      </ul>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 920 430" role="img" aria-label="Sprite Garden 개념도">
+          <defs>
+            <marker id="a1" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" fill="#9db3dd"/></marker>
+          </defs>
+          <rect class="bh" x="330" y="176" width="260" height="80" rx="16"/>
+          <text class="tw" x="460" y="210" text-anchor="middle">Sprite Garden</text>
+          <text class="tws" x="460" y="232" text-anchor="middle">splatgarden.com · 브라우저 실시간 포트폴리오</text>
+
+          <line class="ln" x1="235" y1="112" x2="360" y2="180" marker-end="url(#a1)"/>
+          <line class="ln" x1="685" y1="112" x2="560" y2="180" marker-end="url(#a1)"/>
+          <line class="ln" x1="220" y1="216" x2="330" y2="216" marker-end="url(#a1)"/>
+          <line class="ln" x1="700" y1="216" x2="590" y2="216" marker-end="url(#a1)"/>
+          <line class="ln" x1="235" y1="320" x2="360" y2="252" marker-end="url(#a1)"/>
+          <line class="ln" x1="685" y1="320" x2="560" y2="252" marker-end="url(#a1)"/>
+
+          <rect class="b" x="120" y="52" width="230" height="60" rx="12"/>
+          <text class="t" x="235" y="78" text-anchor="middle">브라우저에서 실행</text>
+          <text class="ts" x="235" y="98" text-anchor="middle">설치·세팅 불필요</text>
+
+          <rect class="b" x="570" y="52" width="230" height="60" rx="12"/>
+          <text class="t" x="685" y="78" text-anchor="middle">모든 기기 접근</text>
+          <text class="ts" x="685" y="98" text-anchor="middle">PC · 모바일 지원</text>
+
+          <rect class="b" x="20" y="186" width="200" height="60" rx="12"/>
+          <text class="t" x="120" y="212" text-anchor="middle">핸드 제스처</text>
+          <text class="ts" x="120" y="232" text-anchor="middle">손으로 공간 이동</text>
+
+          <rect class="b" x="700" y="186" width="200" height="60" rx="12"/>
+          <text class="t" x="800" y="212" text-anchor="middle">클릭 → 정보</text>
+          <text class="ts" x="800" y="232" text-anchor="middle">기법·기술 분해</text>
+
+          <rect class="b" x="120" y="320" width="230" height="60" rx="12"/>
+          <text class="t" x="235" y="346" text-anchor="middle">실시간 이펙트</text>
+          <text class="ts" x="235" y="366" text-anchor="middle">누구나 즐기는 인터랙션</text>
+
+          <rect class="b" x="570" y="320" width="230" height="60" rx="12"/>
+          <text class="t" x="685" y="346" text-anchor="middle">3가지 관객</text>
+          <text class="ts" x="685" y="366" text-anchor="middle">기술팀·아티스트·일반인</text>
+        </svg>
+        <figcaption>그림 1. Sprite Garden의 핵심 성격 — 브라우저·제스처·정보·모두를 위한 경험</figcaption>
+      </figure>
+    </section>
+
+    <!-- 3. 에셋 제작 4기법 -->
+    <section class="card">
+      <h2><span class="num">3</span>에셋 제작: 4가지 핵심 기법</h2>
+      <p>정원 씬에는 총 7개의 에셋이 있으며, 이를 만들기 위해 Unreal Engine과 Houdini에서 네 가지 기법을 조합했습니다.</p>
+      <ul>
+        <li><strong>PCG (절차적 콘텐츠 생성)</strong> — Unreal Engine에서 씬에 식물·오브젝트를 절차적으로 배치.</li>
+        <li><strong>AI 스타일화 텍스처</strong> — 자체 제작한 AI 도구로 <em>페인터리(회화풍)</em> 스타일 텍스처를 빠르게 생성. 원본 텍스처에서 뽑은 형태(shape)에 참조 이미지의 화풍(style)을 결합해 기본 스타일 레이어를 만들고, 이를 Houdini의 COP(이미지 합성) 네트워크나 Substance Painter로 넘겨 디테일을 더함.</li>
+        <li><strong>VAT (버텍스 애니메이션 텍스처)</strong> — Unreal Engine에서 인터랙티브 에셋의 움직임을 구현.</li>
+        <li><strong>Houdini 시뮬레이션</strong> — 파이로(불·연기)·파티클 시뮬레이션 등.</li>
+      </ul>
+      <h3>식물 성장과 히어로 에셋</h3>
+      <ul>
+        <li><strong>절차적 꽃 성장 도구</strong> — 무스카리·수선화를 위해 Houdini로 커스텀 성장 도구를 제작. 절차적 파라미터로 성장 과정을 완전히 제어하고, <strong>볼륨 시뮬레이션</strong>을 얹어 꽃잎이 서로 뚫고 지나가지 않게 하며 단순 확대가 아니라 실제로 '자라도록' 표현.</li>
+        <li><strong>히어로 에셋(정자·조각상)</strong> — 시선을 끌어야 하는 핵심 오브젝트는 Unreal에서 만든 뒤 <strong>가우시안 스플랫으로 변환</strong>하고, 이를 Houdini로 가져와 <strong>스플랫 위에 직접</strong> 파티클·파이로 시뮬레이션을 적용.</li>
+        <li><strong>덩굴 성장</strong> — 베이킹 대신 Unreal의 모션 그래픽 기능으로 덩굴 성장을 구동해 연출 유연성을 확보. 여기에 <code>MediaPipe → OSC → Unreal</code>로 이어지는 Python 파이프라인을 붙여, 손을 들면 수선화·조각상의 덩굴 애니메이션을 실시간 제어.</li>
+      </ul>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 920 400" role="img" aria-label="에셋 제작 4기법 다이어그램">
+          <defs>
+            <marker id="a2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" fill="#9db3dd"/></marker>
+          </defs>
+          <text class="cap" x="30" y="30">STEP 1 · Unreal Engine + Houdini에서 에셋 제작</text>
+          <rect class="b" x="30" y="46" width="200" height="66" rx="12"/>
+          <text class="t" x="130" y="76" text-anchor="middle">PCG</text>
+          <text class="ts" x="130" y="96" text-anchor="middle">절차적 씬 배치</text>
+
+          <rect class="b" x="245" y="46" width="200" height="66" rx="12"/>
+          <text class="t" x="345" y="76" text-anchor="middle">AI 스타일화 텍스처</text>
+          <text class="ts" x="345" y="96" text-anchor="middle">회화풍 텍스처 생성</text>
+
+          <rect class="b" x="460" y="46" width="200" height="66" rx="12"/>
+          <text class="t" x="560" y="76" text-anchor="middle">VAT</text>
+          <text class="ts" x="560" y="96" text-anchor="middle">버텍스 애니메이션</text>
+
+          <rect class="b" x="675" y="46" width="215" height="66" rx="12"/>
+          <text class="t" x="782" y="76" text-anchor="middle">Houdini 시뮬레이션</text>
+          <text class="ts" x="782" y="96" text-anchor="middle">파이로 · 파티클</text>
+
+          <line class="ln" x1="130" y1="112" x2="370" y2="150" marker-end="url(#a2)"/>
+          <line class="ln" x1="345" y1="112" x2="420" y2="150" marker-end="url(#a2)"/>
+          <line class="ln" x1="560" y1="112" x2="500" y2="150" marker-end="url(#a2)"/>
+          <line class="ln" x1="782" y1="112" x2="550" y2="150" marker-end="url(#a2)"/>
+
+          <rect class="bh" x="300" y="152" width="320" height="58" rx="14"/>
+          <text class="tw" x="460" y="180" text-anchor="middle">Unreal Engine — 가든 환경 완성</text>
+          <text class="tws" x="460" y="200" text-anchor="middle">7개 에셋이 하나의 정원 씬으로</text>
+
+          <text class="cap" x="30" y="258">STEP 2 · 히어로 에셋은 스플랫으로 변환해 시뮬레이션</text>
+          <rect class="b" x="30" y="276" width="240" height="66" rx="12"/>
+          <text class="t" x="150" y="306" text-anchor="middle">정자 · 조각상</text>
+          <text class="ts" x="150" y="326" text-anchor="middle">히어로 에셋</text>
+
+          <line class="ln" x1="270" y1="309" x2="335" y2="309" marker-end="url(#a2)"/>
+          <rect class="bg" x="340" y="276" width="240" height="66" rx="12"/>
+          <text class="t" x="460" y="306" text-anchor="middle">가우시안 스플랫 변환</text>
+          <text class="ts" x="460" y="326" text-anchor="middle">3DGS로 재구성</text>
+
+          <line class="ln" x1="580" y1="309" x2="645" y2="309" marker-end="url(#a2)"/>
+          <rect class="bw" x="650" y="276" width="240" height="66" rx="12"/>
+          <text class="t" x="770" y="300" text-anchor="middle">Houdini에서</text>
+          <text class="t" x="770" y="320" text-anchor="middle">스플랫에 직접 파티클·파이로</text>
+        </svg>
+        <figcaption>그림 2. 네 가지 기법으로 에셋을 만들고, 히어로 에셋은 스플랫으로 변환해 효과를 입힘</figcaption>
+      </figure>
+    </section>
+
+    <!-- 4. WebGL 4레이어 -->
+    <section class="card">
+      <h2><span class="num">4</span>브라우저로 가져오기: WebGL 4레이어 스택</h2>
+      <p>"우리 컴퓨터에서만 되는 것"이 아니라 누구나 공유·체험할 수 있게 만들기 위해 <strong>WebGL</strong>로 옮겼습니다. 시작점은 예전 해커톤(AI Jam)에서 만든 <strong>복셀화(voxelization) 도구</strong>였습니다. 스플랫의 각 점 위치에 메시 인스턴스를 하나씩 놓고, <strong>USD의 Point Instancer</strong>로 하나의 메시를 수천~수백만 점에 복제하는 방식(3DGS 에셋을 마인크래프트 월드처럼 변환)입니다. 이 발상을 토대로 아래 4개 레이어의 기술 스택을 구성했습니다.</p>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 920 360" role="img" aria-label="WebGL 4레이어 스택 다이어그램">
+          <rect class="bh" x="120" y="26" width="680" height="66" rx="12"/>
+          <circle cx="156" cy="59" r="15" fill="#ffffff"/><text class="t" x="156" y="64" text-anchor="middle" font-size="14">4</text>
+          <text class="tw" x="185" y="54" text-anchor="start">포스트 프로세싱</text>
+          <text class="tws" x="185" y="74" text-anchor="start">Bloom · Vignette · 색수차 · HDR 하늘 · 렌즈 왜곡 · 만화경 · 페인팅 스타일</text>
+
+          <rect class="b" x="120" y="102" width="680" height="66" rx="12"/>
+          <circle cx="156" cy="135" r="15" fill="#2b4c8c"/><text class="tw" x="156" y="140" text-anchor="middle" font-size="14">3</text>
+          <text class="t" x="185" y="130" text-anchor="start">실시간 클릭 이펙트</text>
+          <text class="ts" x="185" y="150" text-anchor="start">아무 곳이나 클릭하면 스플랫에 실시간 시뮬레이션 (반경·지속·강도 조절, 프리셋)</text>
+
+          <rect class="b" x="120" y="178" width="680" height="66" rx="12"/>
+          <circle cx="156" cy="211" r="15" fill="#2b4c8c"/><text class="tw" x="156" y="216" text-anchor="middle" font-size="14">2</text>
+          <text class="t" x="185" y="206" text-anchor="start">핸드 트래킹</text>
+          <text class="ts" x="185" y="226" text-anchor="start">브라우저 내장 · 무설치 (1손 = 오빗, 2손 = 줌·팬)</text>
+
+          <rect class="bh" x="120" y="254" width="680" height="66" rx="12"/>
+          <circle cx="156" cy="287" r="15" fill="#ffffff"/><text class="t" x="156" y="292" text-anchor="middle" font-size="14">1</text>
+          <text class="tw" x="185" y="282" text-anchor="start">WebGL 기반</text>
+          <text class="tws" x="185" y="302" text-anchor="start">Spark(3DGS 렌더러) + Three.js(3D 프레임워크) + 웹 빌드 도구</text>
+
+          <text class="lbl" x="864" y="30" transform="rotate(90 864 30)">상위 레이어 (연출)</text>
+          <text class="lbl" x="864" y="258" transform="rotate(90 864 258)">기반 레이어 (렌더)</text>
+        </svg>
+        <figcaption>그림 3. 아래에서 위로 쌓이는 4개 레이어 — 렌더 → 제스처 → 인터랙션 → 연출</figcaption>
+      </figure>
+
+      <p>레이어 3·4는 팀이 3D/비주얼 이펙트 아티스트 출신이라는 강점을 살린 부분으로, <strong>스플랫에 직접 거는 실시간 이펙트</strong>와 <strong>분위기·화풍을 바꾸는 포스트 프로세싱</strong>이 다른 3DGS 뷰어와 차별화되는 지점입니다.</p>
+    </section>
+
+    <!-- 5. 전체 파이프라인 -->
+    <section class="card">
+      <h2><span class="num">5</span>전체 파이프라인 흐름</h2>
+      <p>흥미로운 점은 실제 카메라로 촬영하지 않고 <strong>가상으로 3DGS를 캡처</strong>했다는 것입니다. Unreal Engine 안에서 이미지 시퀀스를 촬영하듯 뽑아내고, 이를 3DGS 학습 도구로 넘겨 스플랫 에셋을 얻은 뒤 WebGL 앱으로 빌드했습니다.</p>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 920 300" role="img" aria-label="전체 파이프라인 흐름 다이어그램">
+          <defs>
+            <marker id="a3" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10 z" fill="#9db3dd"/></marker>
+          </defs>
+          <rect class="b" x="24" y="60" width="150" height="74" rx="12"/>
+          <text class="t" x="99" y="92" text-anchor="middle">Unreal Engine</text>
+          <text class="ts" x="99" y="112" text-anchor="middle">가든 씬 구축</text>
+
+          <line class="ln" x1="174" y1="97" x2="214" y2="97" marker-end="url(#a3)"/>
+          <rect class="b" x="216" y="60" width="150" height="74" rx="12"/>
+          <text class="t" x="291" y="86" text-anchor="middle">이미지 시퀀스</text>
+          <text class="t" x="291" y="106" text-anchor="middle">가상 캡처</text>
+
+          <line class="ln" x1="366" y1="97" x2="406" y2="97" marker-end="url(#a3)"/>
+          <rect class="bg" x="408" y="60" width="150" height="74" rx="12"/>
+          <text class="t" x="483" y="92" text-anchor="middle">3DGS 에셋 학습</text>
+          <text class="ts" x="483" y="112" text-anchor="middle">스플랫 생성</text>
+
+          <line class="ln" x1="558" y1="97" x2="598" y2="97" marker-end="url(#a3)"/>
+          <rect class="b" x="600" y="60" width="150" height="74" rx="12"/>
+          <text class="t" x="675" y="86" text-anchor="middle">WebGL 빌드</text>
+          <text class="ts" x="675" y="106" text-anchor="middle">4레이어 앱</text>
+
+          <line class="ln" x1="750" y1="97" x2="790" y2="97" marker-end="url(#a3)"/>
+          <rect class="bh" x="792" y="60" width="104" height="74" rx="12"/>
+          <text class="tw" x="844" y="92" text-anchor="middle">splatgarden</text>
+          <text class="tws" x="844" y="112" text-anchor="middle">.com 공개</text>
+
+          <path class="ln" d="M483,134 V170 H391 V194" marker-end="url(#a3)"/>
+          <text class="lbl" x="497" y="158" text-anchor="start">복셀화 분기</text>
+          <rect class="bw" x="300" y="198" width="182" height="70" rx="12"/>
+          <text class="t" x="391" y="226" text-anchor="middle">Voxelizer</text>
+          <text class="ts" x="391" y="246" text-anchor="middle">USD Point Instancer</text>
+
+          <line class="ln" x1="482" y1="233" x2="520" y2="233" marker-end="url(#a3)"/>
+          <rect class="b" x="522" y="198" width="240" height="70" rx="12"/>
+          <text class="t" x="642" y="226" text-anchor="middle">마인크래프트 월드 · 메시 충돌</text>
+          <text class="ts" x="642" y="246" text-anchor="middle">각 점 = 메시 인스턴스 → 물리 충돌</text>
+        </svg>
+        <figcaption>그림 4. Unreal에서 가상 캡처 → 3DGS 학습 → WebGL 빌드 → 웹 공개. 스플랫을 복셀 메시로 바꾸면 충돌·물리도 가능</figcaption>
+      </figure>
+    </section>
+
+    <!-- 6. 라이브 데모 -->
+    <section class="card">
+      <h2><span class="num">6</span>라이브 데모에서 보여준 것</h2>
+      <p>발표 중 <code>splatgarden.com</code>에 직접 접속해 시연한 기능들입니다.</p>
+      <ul>
+        <li><strong>기본 내비게이션</strong> — 여느 3D 툴과 같은 조작(좌클릭 오빗, 우클릭 팬, 스크롤 줌). 뷰포트 패널을 누르면 언제든 재중심(recenter).</li>
+        <li><strong>핸드 트래킹</strong> — 좌측 패널로 켜고, 한 손 핀치로 오빗, 두 손으로 줌·팬. 모두 실시간·부드럽게 동작.</li>
+        <li><strong>3DGS ↔ 포인트 클라우드 토글</strong> — 표현 방식을 전환하고 점 크기 조절, OpenUSD 포맷도 실시간 확인. 모양·크기 모두 설정 가능.</li>
+        <li><strong>클릭 이펙트(레이어 3)</strong> — 씬이 '플레이 가능'해져, 아무 곳이나 클릭하면 스플랫에 실시간 시뮬레이션이 발동. 반경·지속·강도 조절, <em>Pulse</em> 등 프리셋 제공.</li>
+        <li><strong>포스트 이펙트(레이어 4)</strong> — Bloom, Vignette, 색수차(chromatic aberration), HDR 하늘 배경, 나아가 렌즈 왜곡·만화경(kaleidoscope) 같은 실험적 효과. 제스처와 함께 쓰면 움직이는 이미지를 자유롭게 연출.</li>
+        <li><strong>페인팅 스타일</strong> — 씬 전체를 서로 다른 화풍으로 렌더링하고 파라미터로 조절.</li>
+        <li><strong>제작 과정 아카이브</strong> — 각 에셋의 라벨을 클릭하면 두 개 분기(quarter) 동안의 제작 분해 과정을 걸어볼 수 있고, Unreal 환경의 <strong>학습 카메라(training cameras)</strong>까지 시각화해 문서화.</li>
+      </ul>
+      <div class="callout info"><strong>핵심 차별점</strong><p>단순한 3DGS '뷰어'가 아니라, 스플랫 위에서 실시간으로 놀 수 있는 <strong>인터랙티브 이펙트 + 자기 문서화(제작 과정 아카이브)</strong>를 갖춘 포트폴리오라는 점입니다.</p></div>
+    </section>
+
+    <!-- 7. Q&A -->
+    <section class="card">
+      <h2><span class="num">7</span>Q&amp;A 하이라이트</h2>
+      <ul>
+        <li><strong>복잡한 씬에 충돌·물리를 적용하려면?</strong> — AI Jam에서 만든 복셀라이저로 3DGS를 USD 메시 인스턴스로 바꾸면, 각 점의 메시에 자동으로 충돌이 생겨 물리 거동을 얻을 수 있음.</li>
+        <li><strong>충돌·메시를 위해 OpenVDB로 변환 가능한가?</strong> — WebGL에서는 아직 시도 전이지만 Houdini에서는 경험 있음. 가우시안 스플랫을 <em>VDB from particles</em>로 볼륨화한 뒤 폴리곤(메시)으로 변환 가능. 웹에서도 시도해볼 계획.</li>
+        <li><strong>수직 농업 디지털 트윈에 새로운 식물·성장 시나리오를 추가하기는 얼마나 어렵나?</strong> — 도전적이지만 절차적(procedural) 기법이 가장 적합. 대학원생 Yichen이 성장 시나리오 시뮬레이션 도구를 개발 중.</li>
+        <li><strong>기술 심화 자료</strong> — 프로젝트 기간 내내 모든 학생이 <strong>상세 블로그</strong>를 작성했고, 각 개인 웹사이트(프로젝트 크레딧에 링크)에서 주제별 심화 내용을 공개.</li>
+      </ul>
+      <p>팀은 이 작업을 올여름 <strong>LA에서 열리는 SIGGRAPH</strong>에서 발표할 예정입니다.</p>
+    </section>
+
+    <!-- 8. 용어 -->
+    <section class="card">
+      <h2><span class="num">8</span>핵심 용어 정리</h2>
+      <div class="table-wrap">
+        <table class="spec">
+          <thead><tr><th style="width:210px">용어</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td class="key">가우시안 스플래팅 / 3DGS</td><td>장면을 수많은 3D 가우시안(반투명 타원 점)의 집합으로 표현·렌더링하는 실시간 기법. 사진 같은 품질을 빠르게 렌더링.</td></tr>
+            <tr><td class="key">Spark</td><td>브라우저(WebGL)에서 3DGS를 렌더링하는 데 사용한 렌더러.</td></tr>
+            <tr><td class="key">Three.js</td><td>WebGL 위에서 3D 씬을 구성하는 자바스크립트 3D 프레임워크.</td></tr>
+            <tr><td class="key">PCG</td><td>Procedural Content Generation. 규칙·파라미터로 콘텐츠(식물 배치 등)를 자동 생성.</td></tr>
+            <tr><td class="key">VAT</td><td>Vertex Animation Texture. 정점 애니메이션을 텍스처로 구워 실시간 재생하는 기법.</td></tr>
+            <tr><td class="key">Houdini</td><td>SideFX의 절차적 3D/시뮬레이션 소프트웨어(파이로·파티클·볼륨 등). 이번 프로젝트 지원 도구.</td></tr>
+            <tr><td class="key">MediaPipe → OSC</td><td>손 인식(MediaPipe) 결과를 OSC 프로토콜로 Unreal에 전달해 제스처로 애니메이션을 제어하는 파이프라인.</td></tr>
+            <tr><td class="key">USD Point Instancer</td><td>OpenUSD 기능. 하나의 메시를 수많은 점 위치에 인스턴스로 복제 — 복셀화·충돌 생성의 핵심.</td></tr>
+            <tr><td class="key">OpenVDB</td><td>볼륨 데이터를 다루는 오픈 포맷. 스플랫→볼륨→메시 변환 논의에 등장.</td></tr>
+            <tr><td class="key">포스트 프로세싱</td><td>렌더 결과에 Bloom·색수차·비네트 등 화면 효과를 얹어 분위기·화풍을 바꾸는 단계.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><strong>표기 참고</strong><p>본 문서는 영상의 자동 생성 자막을 기반으로 정리했습니다. 일부 도구·인명 표기(예: 웹 빌드 도구, 일부 팀원 이름)는 음성 인식 한계로 정확하지 않을 수 있습니다. 정확한 크레딧과 기술 심화는 <code>splatgarden.com</code> 및 각 팀원 블로그를 참고하세요.</p></div>
+    </section>
+
+    <!-- 9. 요점 -->
+    <section class="card checklist">
+      <h2><span class="num">✓</span>요점 정리</h2>
+      <ul>
+        <li>SCAD 학생 7인 팀이 만든 <strong>Sprite Garden(splatgarden.com)</strong> — 브라우저에서 실행되는 3DGS 인터랙티브 포트폴리오.</li>
+        <li>에셋은 <strong>PCG · AI 스타일화 텍스처 · VAT · Houdini 시뮬레이션</strong> 4기법으로 제작, 히어로 에셋은 스플랫으로 변환 후 효과 적용.</li>
+        <li>기술 스택은 <strong>4레이어</strong> — ① Spark+Three.js 렌더 ② 무설치 핸드 트래킹 ③ 실시간 클릭 이펙트 ④ 포스트 프로세싱.</li>
+        <li>실제 촬영 없이 <strong>Unreal에서 가상 캡처 → 3DGS 학습 → WebGL 빌드</strong>로 완성.</li>
+        <li>스플랫을 <strong>USD Point Instancer로 복셀화</strong>하면 충돌·물리도 구현 가능.</li>
+        <li>올여름 <strong>SIGGRAPH(LA)</strong> 발표 예정. NVIDIA Blackwell GPU·SideFX Houdini 지원.</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <footer class="doc">
+    <p>원본 영상: <a href="https://www.youtube.com/watch?v=cJtcHZedtXI">How to Build a 3D World With AI &amp; Gaussian Splatting</a> — NVIDIA Omniverse</p>
+    <p class="note">자동 자막 기반 요약 · 2026-07-06 정리</p>
+  </footer>
+
+</div>
+</body>
+</html>
