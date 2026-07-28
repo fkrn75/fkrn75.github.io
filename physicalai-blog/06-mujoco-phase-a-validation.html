@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6편. MuJoCo Phase A — 5단계의 검증</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="05-rcab-limits-and-mujoco-migration.html">← 5편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="07-phase-b-robot-lineup.html">7편 →</a></nav>
+<article>
+<h1>6편. MuJoCo Phase A — 5단계의 검증</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase A, Week 1~5 (2026-04-25 ~ 04-26) 한 줄 요약: "MuJoCo가 RCAB보다 나은가"를 말이 아니라 수치로 증명하는 단계. Plugin이 Unity 6.2에서 도는가(Week 1)부터 Reach 100% → Push 95% → Headless 60Hz → 표준 데이터까지, 5개 Gate를 하나씩 통과한다.</p></blockquote>
+<hr>
+<h2>1. 2기의 첫 발 — 가장 작게, 가장 확실하게</h2>
+<p><a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 MuJoCo로 가기로 결정했다. 하지만 결정과 검증은 다르다. Phase A의 철칙은 <strong>"Panda 1대로, 수치로 증명"</strong> 이었다. 거창한 마이그레이션이 아니라, 합격 기준(Gate) 5개를 정해 두고 하나씩 통과시키는 방식이다.</p>
+<p>그리고 한 가지 원칙을 다시 못 박았다 — <strong>로그 기반 완료 판정 금지.</strong> 시각 증거 + 직접 판정으로만 Gate를 연다.</p>
+<hr>
+<h2>2. Week 1 — Plugin이 Unity 6.2에서 도는가</h2>
+<p>가장 큰 리스크가 가장 먼저였다. MuJoCo Unity Plugin 공식 문서는 "Unity 2020.2+"만 명시한다. 우리는 <strong>6000.2.10f1(6.2)</strong> 이다. 안 되면 C API를 직접 p/invoke하는 Plan B까지 준비했다.</p>
+<p>결과: <strong>MuJoCo 3.8.0 Plugin이 Unity 6.2에서 정상 동작.</strong> Plan B 불필요.</p>
+<p>핵심 셋업에서 배운 것:</p>
+<pre><code>- Windows native dll은 강제 경로로:  %USERPROFILE%\MuJoCo\bin\mujoco.dll
+- MjScene은 Singleton 패턴으로 접근  (MjScene.Instance.Model / .Data)
+- 검증은 가장 단순한 물리로:  falling_box 가 중력으로 떨어져 Y≈0.0996m에 정착</code></pre>
+<p><code>falling_box</code>가 중력을 받아 바닥에 멈추는 — 그 단순한 장면이 시각 증거 2건으로 남았다. "물리가 진짜 돈다"는 첫 확인이었다.</p>
+<hr>
+<h2>3. Week 2 — Reach: 100/100</h2>
+<p>다음은 도달(Reach). <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>의 분리 원칙대로, IK는 Python으로 풀고 자세는 Plugin이 표현한다.</p>
+<ul><li><strong>Python <code>mink</code> IK</strong> 로 목표 자세의 관절각을 풀고,</li><li><strong>Unity Plugin</strong> 이 그 자세를 kinematic으로 검증.</li><li>Python 환경: <code>scripts/ik_solver/.venv</code> (mujoco / mink / h5py).</li></ul>
+<p>결과: <strong>100 / 100 = 100.0%</strong>, 평균 오차 <strong>0.020 cm</strong>.</p>
+<p>구 RCAB의 Reach(~100%)를 그대로 재현했다. Gate 1 통과. 하지만 진짜 시험은 다음이었다.</p>
+<hr>
+<h2>4. Week 3 — Push: 95/100 (편법 없이)</h2>
+<p><a href="04-multirobot-sorting-handover-browser-demo.html">4편</a>·<a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 RCAB이 끝내 못 넘은 그 벽. RCAB은 programmatic 우회로도 40~50%였다. MuJoCo는 어땠나.</p>
+<p>결과: <strong>95 / 100 = 95.0%</strong>, 평균 오차 <strong>0.741 cm</strong>. <strong>스크립트 편법 없이, 진짜 접촉력으로.</strong></p>
+<p>이게 가능했던 건 MuJoCo가 <strong>PD 제어 + contact solver</strong>로 접촉력을 제대로 계산하기 때문이다. 그리고 작은 비밀 하나가 있었다.</p>
+<blockquote><p><strong>v1 → v3 결정타: EE의 z를 큐브의 <em>중심</em> 높이에 맞춘다.</strong> 너무 높으면 큐브 위를 스치고, 너무 낮으면 바닥에 걸린다. 접촉점을 물체 중심으로 가져가자 성공률이 뛰었다. "접촉이 일어나는 높이"를 정확히 잡는 게 push의 핵심이었다.</p></blockquote>
+<p>40~50%(편법) → <strong>95%(정직한 물리)</strong>. 이 한 수치가 <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>의 모든 논증을 증명했다. <em>엔진을 바꾼 게 옳았다.</em></p>
+<hr>
+<h2>5. Week 4 — Headless 스트리밍 60Hz</h2>
+<p>데이터를 대량 생산하려면 <strong>Headless(화면 없는) 서버</strong>가 60Hz로 안정 송신해야 한다. <a href="01-rcab-era-rendering-and-data-pipeline.html">1편</a>의 서버/클라이언트 분리 아키텍처를 MuJoCo 위에서 재현하는 것이다.</p>
+<p>결과: <strong>WS 9091, 60.0Hz 안정 송신</strong> (79회 측정 평균 60.0Hz).</p>
+<p>여기서 만난 함정:</p>
+<blockquote><p><strong>Editor는 30Hz에서 막힌다.</strong> Unity 에디터의 프레임 처리 특성상 Editor 모드에선 30Hz 캡이 걸렸다. Gate(60Hz)는 <strong>Headless 빌드에서만</strong> 통과했다. "에디터에서 안 되니 실패"가 아니라, "Headless에서 되니 성공"이 정답이었다 — 실제 데이터 생산은 Headless로 돌기 때문.</p></blockquote>
+<p>스트리밍 패턴의 교훈도 쌓였다: Plugin Instance를 캐싱하고, async write를 sync로 정리하고, <code>sendRate</code>를 프레임레이트보다 크게 잡는다(나중에 <a href="07-phase-b-robot-lineup.html">7편</a>에서 "URP는 sendRate=120 필수"로 구체화된다).</p>
+<hr>
+<h2>6. Week 5 — 표준 데이터 출력</h2>
+<p>마지막 Gate는 데이터다. 시연을 <strong>3대 표준 포맷</strong>으로 동시에 떨어뜨린다.</p>
+<ul><li>1 epoch = 10 에피소드 × 1,600 step</li><li>출력: <strong>HDF5 + LeRobot v3.0 + RLDS</strong></li><li>검증: 3형식의 메타데이터 <strong>6/6 일치</strong></li></ul>
+<p><a href="02-first-robot-arm-and-rl-pipeline.html">2편</a>의 LeRobot v2.0에서 <strong>v3.0</strong> 으로 올라간 게 중요하다. 이 v3.0 경로가 <a href="10-vla-data-generation-4gate.html">10편</a>의 VLA 데이터 생성의 토대가 된다.</p>
+<hr>
+<h2>7. Phase A 성적표 — Gate 5/5</h2>
+<table><thead><tr><th>Gate</th><th>목표</th><th>달성</th><th>구 RCAB</th></tr></thead><tbody><tr><td>Week 1 Plugin</td><td>Unity 6.2 동작</td><td>✅ MuJoCo 3.8.0 정상</td><td>—</td></tr><tr><td>Week 2 Reach</td><td>95%+</td><td>✅ <strong>100%</strong> (err 0.020cm)</td><td>~100%</td></tr><tr><td>Week 3 <strong>Push</strong></td><td>90%+</td><td>✅ <strong>95%</strong> (err 0.741cm, 편법 0)</td><td>40~50% (편법 포함)</td></tr><tr><td>Week 4 Headless</td><td>60Hz</td><td>✅ <strong>60.0Hz</strong> (Headless)</td><td>—</td></tr><tr><td>Week 5 데이터</td><td>RLDS/LeRobot v3.0</td><td>✅ 3형식 메타 6/6</td><td>v2.0</td></tr></tbody></table>
+<p><strong>Phase A Gate 5/5 완료.</strong> MuJoCo는 RCAB보다 나았다 — 그것도 가장 약했던 Push에서 가장 크게.</p>
+<hr>
+<h2>8. 6편 회고</h2>
+<ul><li><strong>가장 큰 리스크를 Week 1에.</strong> "Plugin이 6.2에서 도는가"를 맨 먼저 깨서 Plan B 불확실성을 일찍 제거했다.</li><li><strong>수치가 논증을 끝낸다.</strong> Push 40~50%(편법) → 95%(정직). 한 줄의 수치가 전환 결정을 정당화했다.</li><li><strong>"되는 환경"을 정확히.</strong> Editor 30Hz cap에 좌절하지 말고, 실제 생산 환경(Headless)에서의 60Hz로 판정.</li><li><strong>접촉의 높이.</strong> push는 EE z를 물체 중심에. 물리는 디테일에서 갈린다.</li></ul>
+<p>Panda 한 대로 증명은 끝났다. 이제 <strong>라인업</strong>이다. <strong>7편</strong>에서는 재현성(B-0)을 먼저 박고, Panda(B-1) → UR5e(B-2) → Doosan·myCobot·LimoCobot(B-3) → SO-ARM101까지 <strong>6종 로봇을 같은 틀로</strong> 마이그레이션한다. URDF를 MJCF로 자동 변환하는 파이프라인과, 로봇마다 다른 함정들이 등장한다.</p>
+<hr>
+<p><em>다음 편: <a href="07-phase-b-robot-lineup.html">7편 — Phase B: 로봇 6종 라인업 마이그레이션</a></em></p>
+</article>
+<nav class="nav"><a href="05-rcab-limits-and-mujoco-migration.html">← 5편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="07-phase-b-robot-lineup.html">7편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

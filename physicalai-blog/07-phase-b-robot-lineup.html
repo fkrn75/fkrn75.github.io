@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7편. Phase B — 로봇 6종 라인업 마이그레이션</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="06-mujoco-phase-a-validation.html">← 6편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="08-mycobot-4bar-gripper-closure.html">8편 →</a></nav>
+<article>
+<h1>7편. Phase B — 로봇 6종 라인업 마이그레이션</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase B (B-0 ~ B-3 + SO-ARM101, 2026-04-26 ~ 06-01) 한 줄 요약: Panda 한 대로 증명했으니, 이제 라인업이다. 재현성을 먼저 못 박고(B-0), Panda → UR5e → Doosan → myCobot → LimoCobot → SO-ARM101을 같은 틀로 옮긴다. URDF→MJCF 자동 변환 파이프라인과, 로봇마다 다른 함정들.</p></blockquote>
+<hr>
+<h2>1. 한 대의 증명에서 여러 대의 체계로</h2>
+<p><a href="06-mujoco-phase-a-validation.html">6편</a>에서 Panda 1대로 "MuJoCo가 낫다"를 수치로 증명했다. Phase B의 목표는 다르다 — <strong>"새 로봇을 얼마나 적은 비용으로 추가할 수 있는가"</strong>. <a href="03-robot-agnostic-architecture-and-rcab.html">3편</a>의 로봇-독립 철학을, 이번엔 MuJoCo 위에서 다시 세운다.</p>
+<hr>
+<h2>2. B-0 — 재현성을 먼저 박는다</h2>
+<p>라인업을 늘리기 전에, 가장 먼저 한 일은 <strong>재현성 고정</strong>이었다. <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 ArticulationBody를 기각한 이유가 바로 재현성이었으니, MuJoCo에서는 그것부터 증명해야 했다.</p>
+<ul><li>ADR-0010으로 Phase B 마이그레이션 방침을 박제.</li><li>같은 seed·버전으로 두 번 돌려 <strong>trajectory 차이 bit-exact(0mm)</strong> 확인.</li><li>이 시점에 <code>mujoco_poc/</code>(Phase A 실험장)를 freeze하고, 본 프로젝트(<code>PhysicalAI_Sim/</code>)에서 진행하도록 정리.</li></ul>
+<blockquote><p>재현성을 "나중에 확인할 것"이 아니라 "라인업의 전제"로 둔 게 핵심이다. 데이터가 결정론적이지 않으면 그 위에 쌓는 모든 게 모래성이다.</p></blockquote>
+<hr>
+<h2>3. B-1 — Panda 마이그레이션, 5단계</h2>
+<p>첫 로봇을 <em>본 프로젝트로</em> 옮기며 5단계 체크리스트를 만들었다. 이 5단계가 이후 모든 로봇의 템플릿이 된다.</p>
+<table><thead><tr><th>단계</th><th>내용</th><th>핵심 교훈</th></tr></thead><tbody><tr><td>B-1-1</td><td>Plugin 등록(옵션 A)</td><td><code>falling_box</code> Y=0.0996m 정착으로 물리 확인</td></tr><tr><td>B-1-2</td><td>panda 자산 복사 + MJCF Importer</td><td>37MB(165파일), body 12 / hinge 7 / slide 2 / actuator 8</td></tr><tr><td>B-1-3</td><td>Bridge 구현</td><td><code>MujocoActuatorBridge : IRobotController</code>, <code>csc.rsp</code>에 <code>-unsafe</code></td></tr><tr><td>B-1-4</td><td>PushVerifier</td><td>100 trial <strong>80%</strong></td></tr><tr><td>B-1-5</td><td>Streamer</td><td>Headless <strong>60.0Hz</strong></td></tr></tbody></table>
+<h3>B-1-3: 옛 인터페이스에 새 엔진을 끼우다</h3>
+<p><code>MujocoActuatorBridge</code>가 <a href="03-robot-agnostic-architecture-and-rcab.html">3편</a>의 <strong><code>IRobotController</code></strong> 를 그대로 구현한다. 즉 상위 코드(태스크·Expert)는 물리 엔진이 RCAB에서 MuJoCo로 바뀐 걸 모른다. 추상화가 엔진 교체를 흡수했다. (MuJoCo 포인터를 다루느라 <code>csc.rsp</code>에 <code>-unsafe</code>를 켜야 했다.)</p>
+<h3>B-1-4: 가장 비싼 한 줄 — <code>mj_resetData</code></h3>
+<p>PushVerifier(100회 자동 검증)가 처음엔 <strong>46%</strong> 에서 헤맸다. 원인은 trial 사이에 시뮬레이션 상태가 깨끗이 초기화되지 않은 것이었다.</p>
+<pre><code class="language-python"># trial마다 반드시 데이터 전체를 리셋
+mujoco.mj_resetData(model, data)   # ← 이 한 줄로 46% → 80%</code></pre>
+<blockquote><p>함정 둘: <code>mj_resetDataKeyframe</code>은 쓰지 말 것(keyframe 상태가 끼어든다). multi-trial 검증에선 <strong><code>mj_resetData</code>로 완전 초기화</strong>가 정석이다. 이 패턴은 이후 <a href="09-mycobot-push-journey.html">9편</a>의 push 대장정 내내 쓰인다.</p></blockquote>
+<hr>
+<h2>4. B-2 — UR5e: 일반화의 시험대</h2>
+<p>두 번째 로봇 UR5e의 진짜 목적은 "UR5e를 돌리는 것"이 아니라 <strong>"Panda 전용으로 짠 게 없는지 확인하는 것"</strong> 이었다.</p>
+<ul><li><strong><code>RobotConfig</code>(ScriptableObject) 패턴</strong> 도입 — 로봇별 차이를 코드가 아니라 데이터(SO)로.</li><li>Bridge를 일반화하되 <strong>panda 회귀 0</strong> (B-1-4의 bit-exact 유지).</li><li>결과: UR5e Reach <strong>20/20 = 100%</strong>, 평균 오차 0.025cm.</li></ul>
+<h3>삽질: actuator 정렬은 알파벳 순이 아니다</h3>
+<p>UR5e에서 관절이 엉뚱하게 움직였다. 원인은 actuator 매핑이었다.</p>
+<blockquote><p>actuator 정렬은 <strong>알파벳 순도, 선언 순도 아니다.</strong> <code>config.actuatorNames</code>의 <strong>인덱스 순</strong>으로 맞춰야 한다. 이름으로 정렬하면 joint2와 joint10이 뒤바뀌는 식의 사고가 난다. 로봇별 <code>RobotConfig</code>에 명시적 순서를 박는 게 답이었다.</p></blockquote>
+<p>이게 <code>RobotConfig</code> 패턴의 가치를 증명했다. 로봇마다 다른 "순서"를 코드가 아니라 데이터로 들고 있으니, 새 로봇은 SO만 채우면 됐다.</p>
+<hr>
+<h2>5. B-3 — URDF→MJCF 자동 변환 파이프라인</h2>
+<p>세 번째부터는 로봇 자산(URDF) 자체가 제각각이었다. 수작업 변환은 한계라, <strong>자동 변환 파이프라인</strong>을 만들었다.</p>
+<h3>Doosan M0609 + Robotiq 2F-85</h3>
+<pre><code>URDF → (urdf_to_mjcf_doosan.py: MjSpec) → MJCF
+        ├─ DAE 메시 → OBJ 자동 변환
+        └─ mimic 관절 5건 자동 처리 (그리퍼 연동)</code></pre>
+<ul><li>Reach <strong>20/20 = 100%</strong>.</li><li>함정: 그리퍼 cylinder가 화면을 가렸다. → MJCF에서 <code>group="3"</code> 으로 두면 <strong>Plugin이 자동으로 visual을 숨기되 collision은 보존</strong>한다. (시각/충돌 분리의 깔끔한 활용.)</li></ul>
+<h3>myCobot 280 — 분리형 URDF와 mesh scale 지옥</h3>
+<p>myCobot은 URDF가 <strong>분리형</strong>(여러 파일)이고, mesh 단위가 <strong>mm/m 혼재</strong>였다.</p>
+<ul><li><code>step0_merge</code>로 분리형 URDF를 하나로 통합.</li><li><strong>mesh scale 자동 감지</strong> — 어떤 메시는 mm, 어떤 건 m. 바운딩 박스 크기로 단위를 추정해 자동 보정.</li><li>Reach <strong>20/20 = 100%</strong>. (단, link1~5 visual mesh가 안 보이는 잔여 이슈는 남았다 — base+gripper만 표시.)</li></ul>
+<h3>LimoCobot — 5번째 로봇</h3>
+<p>myCobot + parallel gripper + Camera_flange 구성. 여기서 로봇 식별의 미묘함을 배웠다. 동일 joint name을 가진 씬은 격리해야 하고, parallel/up 그리퍼 구분은 <strong>정면 줌(front view)</strong> 으로 봐야 확실했다.</p>
+<hr>
+<h2>6. SO-ARM101 — 6번째, LeRobot 표준 로봇</h2>
+<p>마지막은 LeRobot 생태계의 표준 로봇 <strong>SO-ARM101</strong>. VLA(<a href="10-vla-data-generation-4gate.html">10편</a>)를 내다본 선택이었다.</p>
+<ul><li>공식 MJCF + binary STL 13개. body 7 / hinge 6 / actuator 6.</li><li>그리퍼가 <strong>단일 hinge</strong>(equality 없음) — myCobot의 4-bar 지옥(<a href="08-mycobot-4bar-gripper-closure.html">8편</a>)과 정반대로 단순했다.</li><li>함정: <strong>Plugin은 binary STL만 지원</strong>(ASCII STL 미지원). 그리고 <code>execute_code</code>가 안 먹어서 메뉴 기반 import로 자산화.</li></ul>
+<p>이 SO-ARM101이 <a href="09-mycobot-push-journey.html">9편</a>에서 Unity push lateral <strong>100%</strong> 를 찍고, <a href="10-vla-data-generation-4gate.html">10편</a>에서 VLA PoC의 주인공이 된다.</p>
+<hr>
+<h2>7. 라인업 성적표 — 6종</h2>
+<table><thead><tr><th>#</th><th>로봇</th><th>그리퍼</th><th>Reach</th><th>비고</th></tr></thead><tbody><tr><td>1</td><td>Panda</td><td>parallel</td><td>(Phase A)</td><td>기준 로봇</td></tr><tr><td>2</td><td>UR5e</td><td>(Robotiq)</td><td>20/20</td><td>RobotConfig 패턴 확립</td></tr><tr><td>3</td><td>Doosan M0609</td><td>Robotiq 2F-85</td><td>20/20</td><td>URDF→MJCF 자동변환</td></tr><tr><td>4</td><td>myCobot 280</td><td>4-bar</td><td>20/20</td><td>분리형 URDF + scale 자동감지</td></tr><tr><td>5</td><td>LimoCobot</td><td>parallel</td><td>—</td><td>mycobot + Camera_flange</td></tr><tr><td>6</td><td>SO-ARM101</td><td>단일 hinge</td><td>(push 100%)</td><td>LeRobot 표준, VLA 주인공</td></tr></tbody></table>
+<hr>
+<h2>8. 7편 회고</h2>
+<ul><li><strong>재현성을 전제로.</strong> B-0의 bit-exact 0mm가 라인업 전체의 신뢰를 떠받친다.</li><li><strong>차이는 코드가 아니라 데이터로.</strong> <code>RobotConfig</code>(SO)에 로봇별 순서·이름을 박으니 새 로봇은 SO만 채우면 됐다.</li><li><strong>자동화가 곧 확장성.</strong> URDF→MJCF 변환(MjSpec, DAE→OBJ, mimic, scale 감지)을 자동화하자 로봇 추가 비용이 급감했다.</li><li><strong>포맷의 함정.</strong> binary vs ASCII STL, mm vs m, group="3" visual/collision 분리 — 디테일이 시간을 잡아먹는다.</li><li><strong><code>mj_resetData</code>.</strong> multi-trial 검증의 필수. 46%→80%.</li></ul>
+<p>여기까지가 순탄한 라인업이었다. 그러나 myCobot의 <strong>4-bar 그리퍼</strong> 하나가, 이 프로젝트에서 가장 길고 깊은 삽질의 늪으로 우리를 끌고 들어간다. <strong>8편</strong>은 그 대장정 — 평행 그리퍼를 닫으려는 한 가지 목표를 두고, 6주에 걸쳐 십수 가지 방법을 시도한 기록이다.</p>
+<hr>
+<p><em>다음 편: <a href="08-mycobot-4bar-gripper-closure.html">8편 — myCobot 4-bar 그리퍼 closure 대장정</a></em></p>
+</article>
+<nav class="nav"><a href="06-mujoco-phase-a-validation.html">← 6편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="08-mycobot-4bar-gripper-closure.html">8편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

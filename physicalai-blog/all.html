@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</title>
+<style>
+figure{margin:1.6rem 0;}
+figure img,figure video{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:6px;background:#0b0d12;}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);line-height:1.5;}
+:root{--fg:#1c1c1e;--muted:#6b7280;--bg:#ffffff;--accent:#2563eb;--border:#e5e7eb;--codebg:#f3f4f6;--quote:#f6f8fc;}
+*{box-sizing:border-box;}
+body{margin:0;background:#f3f4f6;color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.78;}
+.container{max-width:800px;margin:0 auto;padding:28px 22px 90px;background:var(--bg);min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.04);}
+article{font-size:17px;}
+h1{font-size:1.95rem;line-height:1.3;margin:.6em 0 .7em;letter-spacing:-.01em;}
+h2{font-size:1.45rem;margin:1.9em 0 .55em;padding-bottom:.32em;border-bottom:2px solid var(--border);letter-spacing:-.01em;}
+h3{font-size:1.18rem;margin:1.6em 0 .45em;}
+p{margin:.95em 0;}
+a{color:var(--accent);text-decoration:none;}
+a:hover{text-decoration:underline;}
+hr{border:none;border-top:1px solid var(--border);margin:2.2em 0;}
+blockquote{margin:1.3em 0;padding:.7em 1.15em;background:var(--quote);border-left:4px solid var(--accent);border-radius:0 6px 6px 0;color:#374151;}
+blockquote p:first-child{margin-top:0;}
+blockquote p:last-child{margin-bottom:0;}
+code{background:var(--codebg);padding:.14em .42em;border-radius:5px;font-size:.86em;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;}
+pre{margin:1.3em 0;border-radius:10px;overflow:auto;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+pre code{display:block;padding:1.1em 1.3em;background:#0d1117;color:#e6edf3;font-size:.84em;line-height:1.62;border-radius:10px;}
+table{border-collapse:collapse;width:100%;margin:1.4em 0;font-size:.91em;}
+th,td{border:1px solid var(--border);padding:.52em .72em;text-align:left;vertical-align:top;}
+th{background:#eef2ff;font-weight:600;}
+tbody tr:nth-child(even) td{background:#fafbfc;}
+.nav{display:flex;gap:.55em;flex-wrap:wrap;align-items:center;font-size:.9em;padding:.85em 0;color:var(--muted);}
+.nav a{color:var(--accent);font-weight:500;}
+.nav span{color:#cbd5e1;}
+article > .nav{display:none;}
+footer{margin-top:3.2em;padding-top:1.5em;border-top:1px solid var(--border);color:var(--muted);font-size:.85em;text-align:center;}
+@media(max-width:600px){.container{padding:18px 15px 64px;}article{font-size:16px;}h1{font-size:1.62rem;}h2{font-size:1.3rem;}}
+
+.chapter{scroll-margin-top:18px;}
+.chsep{border:none;border-top:3px double var(--border);margin:3.6em 0;}
+.chapter h1{padding-top:.25em;}
+.toplink{position:fixed;right:18px;bottom:18px;background:var(--accent);color:#fff !important;padding:.6em .95em;border-radius:24px;font-size:.85em;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.22);text-decoration:none;z-index:50;}
+.toplink:hover{opacity:.9;text-decoration:none;}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<a href="#top" class="toplink">↑ 목차</a>
+<article>
+<section id="top" class="chapter">
+<h1>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</h1>
+<blockquote><p>실로봇 없이 로봇 AI 학습 데이터를 대량 생성하는 시뮬레이터를, Unity 위에서 두 번(ECS/RCAB → MuJoCo) 만들면서 겪은 기록. 블로그 연재용 원고 모음입니다. 늦었지만 지금부터라도 단계별로 남깁니다.</p></blockquote>
+<hr>
+<h2>이 시리즈는 무엇인가</h2>
+<ul><li><strong>무엇을 만들었나</strong>: Unity 기반 Physical AI 시뮬레이션 플랫폼. 로봇 팔이 물체를 집고(Pick&amp;Place)·밀고(Push)·건네는(Handover) 시연을 자동으로 만들고, 이를 모방학습/VLA 학습용 표준 데이터셋(HDF5 / LeRobot / RLDS)으로 출력한다.</li><li><strong>왜 기록하나</strong>: 1년 가까운 작업이 ADR·메모리·커밋에는 남아 있지만, "왜 그 선택을 했는가"의 맥락은 흩어져 있다. 회고로 묶어 두면 나중의 나와 같은 길을 걷는 사람에게 지도가 된다.</li><li><strong>형식</strong>: 각 편은 <strong>회고(문제 → 시도/삽질 → 해결 → 교훈)</strong> 와 <strong>튜토리얼(재현 가능한 코드·명령·수치)</strong> 을 함께 담는다. 스토리로 읽되, 핵심은 따라 해볼 수 있게.</li></ul>
+<hr>
+<h2>한 장으로 보는 프로젝트</h2>
+<pre><code>목표:  실로봇 없이 고품질 시연 데이터를 대량 생성 (모방학습·VLA용)
+차별점: ① WebGPU 제로설치(URL 접속만)  ② 3DGS 실환경 스캔 배경  ③ CPU 서버(GPU 불필요)
+경쟁:  NVIDIA Isaac Sim, RoboCasa, ManiSkill</code></pre>
+<p>이 프로젝트에는 <strong>두 번의 시대</strong>가 있다. 같은 목표를 두 가지 물리 엔진 위에서 구현했다.</p>
+<table><thead><tr><th></th><th><strong>1기 — ECS/RCAB 시대</strong></th><th><strong>2기 — MuJoCo 시대</strong></th></tr></thead><tbody><tr><td>기간</td><td>2026-02 ~ 04</td><td>2026-04-25 ~ 현재</td></tr><tr><td>물리</td><td>Unity ECS + 자체 RCAB(Featherstone) + Havok</td><td>MuJoCo 3.8 Plugin (네이티브 물리)</td></tr><tr><td>성과</td><td>로봇 21종 Pick&amp;Place, 1,001 에피소드, WebGPU 브라우저 배포</td><td>Reach/Push 검증, 로봇 6종 라인업, VLA 데이터 PoC</td></tr><tr><td>강점</td><td>경량·웹 배포·렌더링</td><td><strong>정확한 접촉 물리(contact)</strong></td></tr><tr><td>벽</td><td>Kinematic teleport 방식 → 안정적 접촉력 불가(Push 한계)</td><td>(진행 중)</td></tr></tbody></table>
+<blockquote><p>핵심 전환점은 <strong>5편</strong>에 있다. "잘 굴러가던 1기를 왜 버리고 물리 엔진을 갈아치웠는가."</p></blockquote>
+<hr>
+<h2>타임라인</h2>
+<pre><code>2026-02 ┬ Phase 1  3DGS + ECS 하이브리드 렌더링
+        │ Phase 2  학습 데이터 파이프라인 (Seg/LiDAR/DataExport/DR)
+        │ Phase 3  비전 센서 + WebGPU 제로설치 배포          ← 1편
+2026-02 ┤ Phase 4  첫 로봇 팔 (URDF Panda + PhysX) + 합성데이터
+~03     │ Phase 5  RL 파이프라인 (Gym/PPO/Vision 96%)        ← 2편
+2026-03 ┤ Phase 6  로봇-독립 아키텍처 + RCAB, 로봇 21종      ← 3편
+2026-04 ┤ Phase 7  멀티로봇·Sorting·Handover·브라우저 시연   ← 4편
+────────┼─────────────────────────────────────────────────
+04-25   ┤ ADR-0008/0009  RCAB push 한계 → MuJoCo 전환 결정   ← 5편 (전환점)
+04-25   ┤ Phase A  Plugin검증→Reach→Push→Headless→데이터     ← 6편
+~05-31  ┤ Phase B  로봇 6종 라인업 (Panda→…→SO-ARM101)        ← 7편
+05      ┤ B-post   myCobot 4-bar 그리퍼 closure 대장정       ← 8편
+05      ┤ B-post   mycobot push 67~100% 여정                 ← 9편
+06-02 ~ ┤ VLA      4-Gate 데이터 생성 + LeRobot v3.0         ← 10편
+07-28   ┴ G1       휴머노이드 파지 — 치트 2개 제거            ← 11편</code></pre>
+<hr>
+<h2>목차</h2>
+<table><thead><tr><th>#</th><th>제목</th><th>다루는 범위</th><th>상태</th></tr></thead><tbody><tr><td>00</td><td>(이 문서) 시리즈 개요</td><td>전체 지도·읽는 법</td><td>✅</td></tr><tr><td>01</td><td><a href="#ch-01">모든 것의 시작 — 3DGS 렌더링과 데이터 파이프라인</a></td><td>Phase 1~3 + WebGPU</td><td>✅</td></tr><tr><td>02</td><td><a href="#ch-02">첫 로봇 팔과 RL 파이프라인</a></td><td>Phase 4~5 (URDF Panda·PhysX·Gym·PPO·Vision)</td><td>✅</td></tr><tr><td>03</td><td><a href="#ch-03">로봇-독립 아키텍처와 RCAB 물리</a></td><td>Phase 6 (IRobotController·RobotSetupProfile·21종)</td><td>✅</td></tr><tr><td>04</td><td><a href="#ch-04">멀티로봇·Sorting·Handover·브라우저 시연</a></td><td>Phase 7 (1001 에피소드·웹 데모 안정화)</td><td>✅</td></tr><tr><td>05</td><td><a href="#ch-05"><strong>벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</strong></a></td><td>ADR-0008/0009 (전환점)</td><td>✅</td></tr><tr><td>06</td><td><a href="#ch-06">MuJoCo Phase A — 5단계의 검증</a></td><td>Plugin→Reach→Push→Headless→데이터</td><td>✅</td></tr><tr><td>07</td><td><a href="#ch-07">Phase B — 로봇 6종 라인업 마이그레이션</a></td><td>Panda→UR5e→Doosan→myCobot→SO-ARM101</td><td>✅</td></tr><tr><td>08</td><td><a href="#ch-08">myCobot 4-bar 그리퍼 closure 대장정</a></td><td>B-post 그리퍼 (가장 긴 삽질)</td><td>✅</td></tr><tr><td>09</td><td><a href="#ch-09">mycobot push 67~100% 여정</a></td><td>B-post push (v11~v12-A14)</td><td>✅</td></tr><tr><td>10</td><td><a href="#ch-10">VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</a></td><td>ADR-0012/0013, G1~G4</td><td>✅</td></tr><tr><td>11</td><td><a href="#ch-11">치트를 걷어내니 성능이 올라갔다 — 휴머노이드 파지의 두 가지 거짓말</a></td><td>G1 로코매니퓰레이션, 토크 제한 + 좌표 정합</td><td>✅</td></tr></tbody></table>
+<hr>
+<h2>기술 스택</h2>
+<ul><li><strong>엔진/런타임</strong>: Unity 6.2 (6000.2.x), URP, Burst/Job(DOTS)</li><li><strong>물리</strong>: (1기) Havok + 자체 RCAB / (2기) MuJoCo 3.8 Plugin (Windows native dll)</li><li><strong>로봇</strong>: URDF/MJCF 임포트, 6-DOF IK(Jacobian Transpose / Python mink)</li><li><strong>데이터</strong>: HDF5 + LeRobot(v2.0→v3.0) + RLDS TFRecord</li><li><strong>배포</strong>: WebGL/WebGPU 브라우저 + Headless 서버 (WS 스트리밍)</li><li><strong>Python</strong>: MuJoCo / mink / h5py / lerobot, uv 가상환경</li><li><strong>작업 방식</strong>: Claude Code 기반 에이전트 오케스트레이션 + ADR로 의사결정 박제</li></ul>
+<hr>
+<h2>읽는 법</h2>
+<ul><li><strong>처음 온 분</strong>: 이 개요(00) → 5편(전환점) → 관심 있는 시대로.</li><li><strong>시뮬레이터를 직접 만들 분</strong>: 1편(렌더링/데이터) → 6편(MuJoCo 검증) → 7편(로봇 추가).</li><li><strong>물리/그리퍼로 고생 중인 분</strong>: 8편(4-bar closure), 9편(push contact)에 삽질이 압축돼 있다.</li><li>코드 블록·수치는 실제 작업에서 나온 값이다. 환경(OS/버전)이 다르면 수치는 달라질 수 있다.</li></ul>
+</section>
+<hr class="chsep">
+<section id="ch-01" class="chapter">
+<h1>1편. 모든 것의 시작 — 3DGS 렌더링과 학습 데이터 파이프라인</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 1~3 + WebGPU 빌드 (2026-02 ~ 03) 한 줄 요약: 로봇 데이터를 "서버 GPU 없이, 브라우저에서, 실환경 스캔 배경 위에서" 만들겠다는 세 가지 베팅으로 시작했다.</p></blockquote>
+<hr>
+<h2>1. 왜 시뮬레이터였나</h2>
+<p>로봇 AI(모방학습·강화학습·요즘의 VLA)는 <strong>시연 데이터</strong>를 먹고 자란다. 그런데 이 데이터가 비싸다.</p>
+<ul><li>실로봇으로 1 에피소드를 모으는 데 수 분. 수만~수십만 에피소드가 필요하다.</li><li>사람·장비·공간·고장 비용이 그대로 쌓인다.</li></ul>
+<p>그래서 시뮬레이션으로 간다. 하지만 기존 선택지(NVIDIA Isaac Sim 등)도 공짜가 아니다.</p>
+<ul><li>렌더링·물리에 <strong>서버 GPU(A100급)</strong> 가 필요하고, 그 서버 비용이 월 수천 달러.</li><li>Docker·드라이버·환경 설정의 진입 장벽.</li></ul>
+<p>여기서 이 프로젝트의 <strong>세 가지 베팅</strong>이 나왔다.</p>
+<table><thead><tr><th>베팅</th><th>의도</th><th>노림수</th></tr></thead><tbody><tr><td>① WebGPU 제로설치</td><td>URL 접속만으로 실행</td><td>설치 장벽 0</td></tr><tr><td>② 3DGS 실환경 스캔</td><td>가우시안 스플랫을 배경으로</td><td>저비용 실사 배경, Sim2Real gap 축소</td></tr><tr><td>③ CPU 서버 분리</td><td>물리는 CPU 서버, 렌더링은 클라이언트 GPU(브라우저)</td><td><strong>서버 GPU 비용 제거</strong></td></tr></tbody></table>
+<p>1편은 이 세 베팅의 토대 — <strong>렌더링(Phase 1) → 데이터 파이프라인(Phase 2) → 비전 센서(Phase 3) → WebGPU 배포</strong> — 를 깔던 시기의 기록이다.</p>
+<hr>
+<h2>2. Phase 1 — 3DGS + ECS 하이브리드 렌더링</h2>
+<h3>무엇을 만들었나</h3>
+<ul><li><strong>3DGS(3D Gaussian Splatting) 배경</strong>: 약 <strong>77만 개(767,990) splat</strong> 으로 실환경 스캔을 렌더링.</li><li><strong>하이브리드 합성</strong>: 3DGS 배경 + Unity 일반 메시(로봇·물체)를 한 화면에 겹친다.</li><li><strong>Layer 8 = GaussianSplat</strong> 전용 레이어로 배경을 분리하고, 깊이 합성 렌더러 피처(<code>GSDepthCompositeFeature</code>)로 메시와 splat의 앞뒤 관계를 맞춘다.</li></ul>
+<h3>왜 이렇게 했나</h3>
+<p>3DGS는 점(스플랫)을 쏘는 방식이라 일반 메시 래스터라이저와 깊이(depth) 개념이 다르다. 그냥 겹치면 로봇이 배경 splat에 파묻히거나 떠 보인다. 그래서:</p>
+<ol><li><code>HybridSceneManager</code> 가 두 렌더 경로를 조율하고,</li><li><code>GSCompatibilityChecker</code> 가 GPU/그래픽 API 호환성을 점검하고,</li><li><code>GSDepthCompositeFeature</code>(URP RendererFeature) 가 splat 깊이를 메시 깊이와 합성한다.</li></ol>
+<h3>삽질 ①: WebGPU의 엄격한 메모리 정렬</h3>
+<p>가장 먼저 발목을 잡은 건 <strong>WebGPU의 4-byte 정렬 규칙</strong>이었다. WebGPU의 스토리지 버퍼는 구조체 멤버가 4바이트 경계에 맞아야 한다. splat 한 개의 데이터를 이렇게 패킹했다.</p>
+<pre><code>position    : 12B  (float3)
+covariance  : 16B  (압축 공분산)
+color       :  4B  (rgba8)
+────────────────────────────
+합계        : 32B  → 4의 배수, 정렬 OK</code></pre>
+<p><code>ByteAddressBuffer</code>로 올리되 <strong>4B 패딩</strong>을 명시적으로 맞추지 않으면, 데스크톱(D3D)에서는 멀쩡하다가 브라우저(WebGPU)에서 splat이 깨지거나 셰이더가 조용히 잘못된 값을 읽는다. "로컬에선 되는데 웹에선 안 되는" 전형적 함정이었다.</p>
+<blockquote><p>교훈: <strong>WebGPU를 목표로 한다면 버퍼 레이아웃을 처음부터 4B 정렬로 설계</strong>한다. 나중에 끼워 맞추면 디버깅이 두 배다.</p></blockquote>
+<hr>
+<h2>3. Phase 2 — 학습 데이터 파이프라인</h2>
+<p>렌더링이 되면, 그 화면에서 <strong>라벨이 붙은 학습 데이터</strong>를 뽑아야 한다. 합성 데이터의 최대 장점은 "정답(ground truth)이 공짜"라는 점이다.</p>
+<h3>구성요소</h3>
+<table><thead><tr><th>모듈</th><th>하는 일</th><th>핵심 기법</th></tr></thead><tbody><tr><td>Semantic Segmentation</td><td>객체별 인스턴스 마스크</td><td><code>MaterialPropertyBlock</code>로 객체마다 고유 색</td></tr><tr><td>GPU LiDAR</td><td>포인트클라우드</td><td>컴퓨트 셰이더, <strong>360×16 rays = 5,760 pts/frame</strong></td></tr><tr><td>DataExport</td><td>표준 포맷 출력</td><td>KITTI(.bin) / COCO / YOLO</td></tr><tr><td>Domain Randomization</td><td>다양성 확보</td><td>조명·재질·위치·센서 노이즈 자동 변경</td></tr><tr><td>BoundingBox</td><td>정답 박스</td><td>3D OBB + 2D 투영</td></tr></tbody></table>
+<h3>왜 Domain Randomization인가</h3>
+<p>합성 데이터만 학습하면 실제 환경에서 무너진다(Sim2Real gap). 그래서 매 에피소드 조명·재질·물체 위치를 흔들어 <strong>"이 정도 다양성은 다 봤다"</strong> 는 모델을 만든다. 센서 노이즈도 프리셋 4종(Clear / Overcast / Fog / Night)으로 자동 전환한다.</p>
+<h3>왜 MaterialPropertyBlock인가 (중요)</h3>
+<p>세그멘테이션 색을 입힐 때 <code>renderer.material.color = ...</code> 를 쓰면 <strong>머티리얼 인스턴스가 복제</strong>된다. 객체 수만큼 머티리얼이 늘고, 특히 브라우저에서는 GC 스파이크 → 렌더 프레임 드랍으로 이어진다. 정답은:</p>
+<pre><code class="language-csharp">// ❌ 인스턴스 누수 — 매번 새 Material 복제
+rend.material.color = idColor;
+
+// ✅ 블록만 교체 — 복제 없음
+var mpb = new MaterialPropertyBlock();
+rend.GetPropertyBlock(mpb);
+mpb.SetColor("_BaseColor", idColor); // URP는 _Color가 아니라 _BaseColor
+rend.SetPropertyBlock(mpb);</code></pre>
+<p>이 <code>MaterialPropertyBlock</code> 규칙은 이후 브라우저 데모(4편)에서 또 한 번 우리를 구해준다.</p>
+<hr>
+<h2>4. Phase 3 — 비전 센서 통합</h2>
+<p>학습 데이터에 <strong>카메라 관측(RGB/Depth/Seg)</strong> 을 함께 담아야 비전 기반 정책을 학습할 수 있다. 문제는 속도였다.</p>
+<h3>삽질 ②: 9.5 FPS → 200 FPS</h3>
+<p>처음엔 GPU에서 픽셀을 동기적으로 읽어 디스크에 썼다. <code>Texture2D.ReadPixels</code> 계열은 <strong>GPU가 끝날 때까지 CPU를 멈춰 세운다.</strong> 결과는 <strong>9.5 FPS</strong>. 데이터 한 시간 모으려면 며칠이 걸릴 판이었다.</p>
+<p>해결은 두 가지 비동기화:</p>
+<ol><li><strong><code>AsyncGPUReadback</code></strong> — GPU 읽기를 콜백 기반으로. 물리 스레드를 막지 않는다.</li><li><strong><code>ConcurrentQueue</code> 기반 비동기 I/O</strong>(<code>VisionExportBridge</code>) — 읽어온 프레임을 큐에 넣고, 별도 스레드가 디스크에 쓴다.</li></ol>
+<pre><code>[기존] 렌더 → (블로킹) GPU readback → (블로킹) 디스크 쓰기 →  9.5 FPS
+[개선] 렌더 → AsyncGPUReadback(콜백) → ConcurrentQueue → I/O 스레드 → 200 FPS</code></pre>
+<p><strong>9.5 → 200 FPS, 약 20배.</strong> 이 패턴(무거운 일은 큐에 넣고 백그라운드 스레드로)은 프로젝트 내내 반복해서 쓰게 된다.</p>
+<h3>삽질 ③: Depth가 전부 0</h3>
+<p>깊이 맵을 뽑는데 값이 전부 0으로 나왔다. URP에서 <code>_CameraDepthTexture</code>가 항상 채워져 있다는 보장이 없었던 것. 폴백으로 <strong><code>_linearDepthRT</code>에 Blit</strong>(<code>DepthLinearize</code> 셰이더로 선형화)해서 실제 거리(meter)를 복원하도록 우회했다.</p>
+<blockquote><p>교훈: URP의 내장 텍스처(<code>_CameraDepthTexture</code> 등)는 파이프라인 설정·플랫폼에 따라 비어 있을 수 있다. <strong>직접 Blit하는 폴백 경로</strong>를 하나 쥐고 가면 안전하다.</p></blockquote>
+<hr>
+<h2>5. WebGPU 제로설치 배포</h2>
+<p>이제 베팅 ①을 실현할 차례 — <strong>브라우저에서 URL만으로 실행</strong>.</p>
+<h3>COOP/COEP — SharedArrayBuffer를 켜는 열쇠</h3>
+<p>브라우저에서 멀티스레딩(Unity의 Burst/Job, <code>SharedArrayBuffer</code>)을 쓰려면 응답 헤더 두 개가 필요하다. 이게 없으면 멀티스레드 빌드가 그냥 죽는다. 그래서 서버에 직접 헤더를 박았다.</p>
+<pre><code class="language-python"># serve.py — COOP/COEP 헤더로 SharedArrayBuffer 활성화
+import http.server
+
+class CORSHandler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "credentialless")
+        super().end_headers()
+
+# 실행:  python serve.py  →  Chrome에서 http://localhost:8080</code></pre>
+<h3>성능 — 그리고 병목의 정체</h3>
+<p>WebGPU 빌드를 측정한 결과(2026-03-29):</p>
+<table><thead><tr><th>조건</th><th>FPS</th><th>메모</th></tr></thead><tbody><tr><td>순수 렌더링</td><td><strong>143~144</strong></td><td>물리·3DGS OFF</td></tr><tr><td>3DGS OFF</td><td>126</td><td>로봇/물체만</td></tr><tr><td><strong>3DGS ON (전체)</strong></td><td><strong>26</strong></td><td>3DGS가 80% 병목</td></tr><tr><td>최적화 후</td><td>116</td><td>렌더 경로 정리(4.4배↑)</td></tr></tbody></table>
+<p>빌드 크기는 <strong>raw 277MB / gzip 101MB</strong>.</p>
+<p>병목은 명확했다. <strong>3DGS의 per-camera sorting</strong> 이다. 77만 splat을 카메라마다 깊이순 정렬(O(N log N))하는 비용이 프레임의 80%를 먹었다. "실사 배경"의 대가였다.</p>
+<p>이 측정이 다음 큰 결정으로 이어진다 — <strong>렌더링은 클라이언트(브라우저 GPU)에 맡기고, 물리는 CPU 서버에서 돌리는 분리 아키텍처.</strong> 서버에서 3DGS를 돌릴 이유가 없어지니, 베팅 ③(CPU 서버)이 자연스럽게 정당화됐다.</p>
+<pre><code>[서버 (CPU만)]                    [브라우저 (클라이언트 GPU)]
+물리 시뮬레이션 (RCAB)      ──WS──▶  3DGS 렌더링 / 카메라 캡처
+시연 실행 (Expert)                  로봇 비주얼 동기화
+데이터 생성 (HDF5/RLDS)             UI / (옵션) C# MLP 추론</code></pre>
+<blockquote><p>vs Isaac Sim: <strong>서버 GPU 불필요 → 서버 비용 대폭 절감.</strong> 이게 이 프로젝트의 1번 차별점이 됐다.</p></blockquote>
+<p>마지막으로 브라우저에서도 도는 <code>FreeFlyCamera</code>(WASD + 우클릭 드래그 + 스크롤)를 붙여, 누구나 데모 안을 돌아다닐 수 있게 했다.</p>
+<hr>
+<h2>6. 1편 회고</h2>
+<p>이 시기에 만든 토대와, 그때 박아둔 교훈을 정리하면:</p>
+<ul><li><strong>WebGPU는 4B 정렬을 처음부터.</strong> 버퍼 레이아웃을 나중에 고치면 디버깅 지옥.</li><li><strong>머티리얼은 <code>MaterialPropertyBlock</code>.</strong> <code>material.color</code>는 인스턴스 누수 → 웹에서 GC 스파이크.</li><li><strong>무거운 I/O는 비동기 큐로.</strong> <code>AsyncGPUReadback</code> + <code>ConcurrentQueue</code>로 9.5→200 FPS.</li><li><strong>URP 내장 텍스처는 못 믿는다.</strong> Depth는 직접 Blit 폴백을 둔다.</li><li><strong>측정이 아키텍처를 결정한다.</strong> 3DGS 80% 병목 측정 → "물리(CPU 서버) / 렌더(클라이언트 GPU)" 분리.</li></ul>
+<p>여기까지는 "보여주고, 데이터를 뽑는" 단계였다. 아직 <strong>로봇은 움직이지 않았다.</strong> 화면과 데이터 파이프라인은 섰지만, 정작 팔이 물체를 집으려면 물리와 제어가 필요하다.</p>
+<p><strong>2편</strong>에서는 첫 로봇 팔(URDF Franka Panda)을 PhysX <code>ArticulationBody</code>로 세우고, Gym 인터페이스(TCP 9090)로 Python과 연결해 PPO·Vision 정책을 학습시키는 — RL 파이프라인의 시작을 다룬다. 그리고 거기서 처음으로 <strong>"Unity 자체 물리로 로봇을 제대로 제어하는 게 생각보다 어렵다"</strong> 는 신호가 나타나기 시작한다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-02">2편 — 첫 로봇 팔과 RL 파이프라인</a> (예정)</em></p>
+</section>
+<hr class="chsep">
+<section id="ch-02" class="chapter">
+<h1>2편. 첫 로봇 팔과 RL 파이프라인 — URDF Panda, PhysX, 그리고 Gym</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 4~5 (2026-02 ~ 03) 한 줄 요약: 화면과 데이터 파이프라인은 섰다. 이제 진짜 로봇 팔(Franka Panda)을 세우고, Python과 연결해 강화학습을 돌린다. 그리고 여기서 "BC 15% 벽"이라는 첫 신호를 만난다.</p></blockquote>
+<hr>
+<h2>1. 화면은 섰고, 이제 팔이 움직일 차례</h2>
+<p><a href="#ch-01">1편</a>에서 렌더링(3DGS)·데이터 파이프라인·WebGPU 배포의 토대를 깔았다. 그런데 정작 <strong>로봇은 아직 움직이지 않았다.</strong> 보여줄 무대는 만들었지만, 무대 위 배우(로봇 팔)가 없었다.</p>
+<p>2편은 첫 배우를 세우는 이야기다. <strong>Franka Emika Panda</strong> 한 대를 URDF로 불러와 물리로 움직이고, 모방학습 데이터를 녹화하고, Python 강화학습과 연결하는 — RL 파이프라인 전체를 처음부터 끝까지 깐 시기다.</p>
+<hr>
+<h2>2. Phase 4-A — 첫 로봇 팔 (Franka Panda)</h2>
+<h3>무엇을 만들었나</h3>
+<ul><li><strong>URDF 임포트</strong>: Franka Panda를 URDF에서 불러오고, DAE 메시를 Prefab으로 자동 변환. <strong>ArticulationBody 12개</strong>로 관절 체인 구성.</li><li><strong>PD 컨트롤러</strong>: 관절을 목표 각도로 보내는 서보 제어. <code>stiffness=10000, damping=100, forceLimit=1000</code>.</li><li><strong>작업 환경</strong>: 바닥(3m²) + 받침대 + 작업 테이블 + 물체 4개 + 목표 영역.</li><li><strong>수동 제어 UI</strong>: 키보드(1~8번 = 관절) + 슬라이더 UI. IK↔수동 모드 전환(Tab).</li><li><strong>모방학습 기록</strong>: <code>DemonstrationRecorder</code> (F5 시작 / F6 에피소드 / F7 폐기).</li><li><strong>WebSocket 스트리밍</strong>: <code>RobotPoseStreamer</code>가 <code>ws://localhost:8765</code> 로 관절 상태를 30Hz 송신.</li></ul>
+<h3>모방학습 데이터 구조</h3>
+<p>이때 자리 잡은 디렉터리 레이아웃은 이후 내내 쓰인다.</p>
+<pre><code>DemonstrationData/
+├── episode_001/
+│   ├── metadata.json
+│   ├── observations/   (rgb/, depth/, lidar/, proprioception/)
+│   ├── actions/        (frame_NNNN.json)
+│   └── timestamps.csv
+└── index.json</code></pre>
+<blockquote><p>참고: 이 <code>frame_NNNN.json</code> 입력 포맷이 훗날(ADR-0012, <a href="#ch-10">10편</a>) "구 exporter(v2.0)의 전제"로 남아, MuJoCo 전환 후 legacy로 격리된다. 지금의 설계가 미래의 기술 부채가 되는 전형적 사례다.</p></blockquote>
+<h3>삽질 ①: WebGL이 깨뜨린 두 의존성</h3>
+<p>브라우저 배포(베팅 ①)를 포기하지 않는 한, 모든 라이브러리가 WebGL에서 살아남아야 했다. 두 개가 걸렸다.</p>
+<ul><li><strong><code>assimp.dll</code> (URDF Importer)</strong>: WebGL 빌드와 충돌. → URDF Importer 자체를 빌드에서 제외(에디터 전용으로 전환).</li><li><strong>Havok</strong>: WebGL 미지원. → 브라우저 빌드에서 제거.</li></ul>
+<p>"데스크톱에선 편한 도구가 브라우저에선 독"이라는 1편의 교훈이 여기서도 반복됐다. URDF 임포트는 <strong>에디터 타임에만</strong> 수행하고, 런타임/웹에는 변환 결과(Prefab)만 넘기는 구조로 정리했다.</p>
+<hr>
+<h2>3. Phase 4-B — 합성 데이터 고도화</h2>
+<p>로봇이 움직이니, 이제 그 위에 <strong>센서 현실감</strong>을 입힐 차례다. Sim2Real gap을 줄이는 핵심이다.</p>
+<table><thead><tr><th>모듈</th><th>하는 일</th><th>디테일</th></tr></thead><tbody><tr><td><code>SensorNoise.shader</code></td><td>RGB/Depth 노이즈</td><td>가우시안·샷·노출·색수차 / RealSense 모사 Depth</td></tr><tr><td><code>LiDARRaycast.compute</code></td><td>LiDAR 현실화</td><td>빔 다이버전스, Beer-Lambert 대기 감쇠</td></tr><tr><td><code>SensorNoiseController</code></td><td>환경 프리셋</td><td>Clear / Overcast / Fog / Night 4종</td></tr><tr><td><code>ArticulationIMUSensor</code></td><td>IMU</td><td>6-DOF, <strong>Allan Variance</strong>, O-U 드리프트, <strong>200Hz</strong></td></tr><tr><td><code>DataIntegrityValidator</code></td><td>런타임 검증</td><td>데이터 무결성 자동 체크</td></tr><tr><td><code>RobotJointLabeler</code></td><td>정답 라벨</td><td>11-포인트 키포인트, 3D OBB, COCO+YOLO-Pose</td></tr></tbody></table>
+<p>센서 노이즈를 <strong>물리적으로 그럴듯하게</strong>(Beer-Lambert 감쇠, Allan Variance 드리프트) 모델링한 게 포인트다. 완벽한 합성 데이터는 오히려 비현실적이라 모델이 실세계에서 무너진다.</p>
+<hr>
+<h2>4. Phase 5 — AI 연동: RL 파이프라인</h2>
+<p>데이터가 나오면, 그걸로 학습을 돌려봐야 "데이터가 쓸 만한가"를 안다. Phase 5는 강화학습 파이프라인 전체를 깐 큰 단계다.</p>
+<h3>관측·행동 공간</h3>
+<ul><li><strong>ObservationSpec</strong>: 42D(관절+IMU+목표) → 74D(+LiDAR 32)</li><li><strong>ActionSpec</strong>: 8D(관절 7 + 그리퍼 1), 제어 모드 4종</li><li><strong>RewardFunction</strong>: Reach / Pick / Push 태스크 프리셋</li><li><strong>RobotEnvironment</strong>: Gym 호환 <code>reset()</code> / <code>step()</code></li></ul>
+<h3>Python과 잇기 — Gym 서버</h3>
+<pre><code>[Unity]  RobotEnvironment ──TCP 9090──▶  [Python]  FrankaPandaEnv(gym.Env)
+         GymServer.cs                              SB3 (PPO/SAC)
+         (4B 길이 + JSON 프로토콜)</code></pre>
+<p><code>GymServer.cs</code>가 TCP 9090에서 "4바이트 길이 + JSON 본문" 프로토콜로 관측·행동을 주고받고, Python 쪽 <code>FrankaPandaEnv</code>는 표준 Gymnasium API로 감싼다. 덕분에 Stable-Baselines3(SB3)를 그대로 붙일 수 있었다.</p>
+<h3>학습 속도를 위한 두 장치</h3>
+<ol><li><strong>Headless 모드</strong>(<code>HeadlessBootstrap</code>): <code>-batchmode</code> 자동 감지, <code>timeScale 100x</code>.</li><li><strong>멀티 환경</strong>(<code>MultiEnvironmentManager</code>): N개 환경 프리팹 동시 스폰. <strong>16환경에서 52fps</strong> (4환경 11fps 대비 ~5배↑).</li></ol>
+<h3>결과 — Vision PPO 2M (★ BEST)</h3>
+<p>비전(카메라) 관측까지 결합한 정책을 길게 학습시켰다.</p>
+<ul><li><strong><code>vision_policy.py</code></strong>: CNN(4→32→64→64) + MLP(74→128) 결합, MultiInputPolicy 자동 전환</li><li><strong>#25-E 결과 (2026-02-28)</strong>: 16.5시간, <strong>96% 성공률</strong> (장애물 5개 Expert 수준)</li><li>모델: <code>runs/ppo_vision_20260228_005638/model.zip</code></li></ul>
+<p>장애물 회피 리워드도 3단계 근접 페널티(위험 &lt;0.10m / 경고 0.10~0.30m / 안전통과 0.30~0.60m, 충돌 -10 즉시 종료)로 튜닝해 Expert를 만들었다.</p>
+<hr>
+<h2>5. 전환의 씨앗 — BC 15%라는 벽</h2>
+<p>여기서 중요한 신호가 나타난다. <strong>모방학습(BC, Behavior Cloning)</strong> 의 성공률이 좀처럼 오르지 않았다.</p>
+<ul><li>데이터를 <strong>4배</strong>(101 → 406 에피소드) 늘렸다.</li><li>그런데 BC 성공률은 <strong>15%에서 그대로</strong>였다.</li></ul>
+<p>원인은 데이터 양이 아니라 <strong>BC용 MLP 정책의 구조적 한계</strong>였다. 그리고 이 발견이 프로젝트의 정체성을 바꾼다(2026-03-05 결정):</p>
+<blockquote><p><strong>전략 전환</strong>: 정책 학습 최적화는 <em>고객의 영역</em>이다. 우리 제품은 "데이터 생산"에 집중한다. BC/RL 파이프라인은 <strong>데이터 품질을 검증하는 벤치마크</strong>로만 유지한다.</p></blockquote>
+<p>이 결정은 두 가지 함의를 가진다.</p>
+<ol><li>우리가 만들 것은 <em>모델</em>이 아니라 <em>데이터 생산 도구</em>다 → 시연(Expert) 자동화와 표준 포맷 출력이 1순위가 된다.</li><li>"데이터가 진짜 좋은가"를 증명하려면 <strong>물리가 정확해야</strong> 한다 → 이 질문이 <a href="#ch-05">5편</a>의 MuJoCo 전환으로 이어진다.</li></ol>
+<hr>
+<h2>6. 2편 회고</h2>
+<ul><li><strong>에디터 타임 / 런타임 분리.</strong> URDF·assimp 같은 무거운 의존성은 에디터에서만 쓰고 결과물만 런타임에 넘긴다(웹 호환 사수).</li><li><strong>센서는 "적당히 더럽게".</strong> 완벽한 합성 데이터는 Sim2Real에서 독. 물리 기반 노이즈를 입힌다.</li><li><strong>프로토콜은 단순하게.</strong> "4B 길이 + JSON"이라는 단순 규약이 Unity↔Python을 오래 버티게 했다.</li><li><strong>벤치마크가 방향을 바꾼다.</strong> BC 15% 벽이 "우리는 모델이 아니라 데이터 회사"라는 정체성을 확정했다.</li></ul>
+<p>지금까지는 <strong>로봇 한 대(Panda)</strong> 이야기다. 하지만 고객 로봇은 제각각이고, 그때마다 전용 코드를 짤 수는 없다. <strong>3편</strong>에서는 로봇이 무엇이든 URDF 하나로 붙는 <strong>로봇-독립 아키텍처</strong>와, PhysX+ECS 이중 물리 문제를 풀기 위해 도입한 <strong>RCAB</strong>(자체 PD+FK 물리)를 다룬다. 로봇은 1종에서 <strong>21종</strong>으로 불어난다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-03">3편 — 로봇-독립 아키텍처와 RCAB 물리</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-03" class="chapter">
+<h1>3편. 하나를 위한 설계, 스물하나를 위한 설계 — 로봇-독립 아키텍처와 RCAB 물리</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 6 (2026-03) 한 줄 요약: Panda 한 대는 됐다. 그런데 고객 로봇은 제각각이다. URDF 하나로 어떤 팔이든 붙는 구조를 만들고, PhysX+ECS 이중 물리 문제를 풀기 위해 자체 물리(RCAB)를 도입한다. 로봇은 21종이 된다.</p></blockquote>
+<hr>
+<h2>1. 1대를 위한 코드는 21대 앞에서 무너진다</h2>
+<p><a href="#ch-02">2편</a>에서 Panda 한 대를 세웠다. 그런데 우리 정체성은 "데이터 생산 도구"다. 고객마다 로봇이 다르다 — Panda, UR5e, KUKA, myCobot, Doosan… 로봇마다 전용 스크립트를 새로 짜면, 코드는 21배로 불어나고 유지보수는 불가능해진다.</p>
+<p>그래서 Phase 6의 질문은 하나였다. <strong>"로봇이 무엇이든, 같은 코드로 돌릴 수 있는가?"</strong></p>
+<hr>
+<h2>2. IRobotController — 로봇을 인터페이스 뒤로 숨기다</h2>
+<p>핵심은 추상화다. 모든 로봇 제어를 <code>IRobotController</code> 하나의 인터페이스 뒤로 숨겼다.</p>
+<pre><code>IRobotController  (관절 제어·EE 위치·그리퍼의 공통 계약)
+├── PandaJointController      (Franka Panda 전용)
+├── MyCobotJointController    (myCobot 280 전용)
+└── GenericRobotController    (URDF 기반 — 어떤 로봇이든)
+      ↑
+   ECSArmController           (ECS/RCAB 모드 브릿지)</code></pre>
+<p>상위 시스템(태스크, 시연 Expert, IK 솔버)은 구체 로봇을 모른다. <code>IRobotController</code>만 본다. 새 로봇이 와도 상위 코드는 손대지 않는다.</p>
+<h3>범용 셋업 프레임워크 — URDF 하나면 끝</h3>
+<p><code>RobotSetupProfile</code>(ScriptableObject)을 도입해 <strong>URDF 하나로 로봇을 자동 구성</strong>하게 했다.</p>
+<pre><code>RobotSetupProfile (SO)  ← URDF에서 CreateFromURDF()로 자동 생성
+├─ joints[], armReach, linkNames        (본체 정보)
+├─ EndEffectorProfile (교체 가능)        (그리퍼/흡착/용접)
+│   ├─ GripperProfile
+│   ├─ SuctionProfile   (스텁)
+│   └─ WeldingProfile   (스텁)
+└─ cachedVisualAxes[]                    (에디터 타임 사전 계산 — 아래 5절)
+        ↓
+RobotSetup (단일 진입점) → Spawner/Controller/VisualSync를 한 번에 구성</code></pre>
+<p>엔드이펙터를 <strong>프로파일로 교체</strong>할 수 있게 한 게 포인트다. 같은 팔에 그리퍼 대신 흡착 패드를 끼우는 식의 확장을 코드 수정 없이 열어뒀다.</p>
+<hr>
+<h2>3. 이중 물리 문제 — PhysX와 ECS가 싸우다</h2>
+<p>여기서 가장 깊은 기술적 늪을 만난다. 로봇을 ECS(DOTS)로 옮기려 하자, <strong>두 물리 엔진이 충돌</strong>했다.</p>
+<ul><li>Unity의 <code>ArticulationBody</code>는 <strong>PhysX</strong> 기반이다.</li><li>우리는 성능을 위해 <strong>ECS + Havok</strong>으로 가려 했다.</li><li>둘을 같이 돌리니 좌표 변환이 누적되고, 결정적으로 <strong>Havok solver가 런타임에 바뀐 <code>PhysicsJoint</code> 타깃을 무시</strong>했다. 모터 명령이 먹히지 않았다.</li></ul>
+<p><code>FixedJoint</code> 생성/파괴는 동작했지만, 질량비 20000:1 + 프레임 불일치로 Transport 단계에서 <strong>NaN</strong>이 터졌다.</p>
+<h3>해법 — RCAB: 모터는 우리가, 충돌은 Havok이</h3>
+<p>결론은 <strong>역할 분리</strong>였다. 자체 물리 레이어 <strong>RCAB</strong>(이 프로젝트에서는 "PD 서보 + FK"를 뜻한다 — 학술적 Featherstone과는 다르다. 이 명명이 훗날 <a href="#ch-05">5편</a>에서 정확히 문제가 된다)을 만들었다.</p>
+<pre><code>RCABRuntimeSpawner → RCAB 엔티티 체인 (PhysicsBody/Joint 없음!)
+├ WaypointInterpolationSystem   사다리꼴 가감속 보간 → JointCommand
+├ RCABCollisionClampSystem      예측 FK → 구-구 충돌 검사 → 부분 클램핑
+├ RCABDynamicsSystem            PD 토크 + 반적분 오일러 (Kp=1500, Kd=0 자동 임계감쇠)
+├ RCABForwardKinematicsSystem   FK (관절각 → 링크 월드 위치/회전)
+└ RCABVisualSync                관절각 → 메시 회전 동기화</code></pre>
+<ul><li><strong>모터 제어</strong>: RCAB(순수 PD+FK). PhysicsJoint 불필요.</li><li><strong>물리 솔버</strong>: Havok은 <em>유지</em>. 단 충돌 감지·물체 물리·그리퍼 TCP 감지에만 쓴다.</li><li><strong>잡기</strong>: <code>FixedJoint</code>를 버리고 <strong>직접 위치 추적</strong>(<code>GraspFollowSystem</code>)으로. 잡은 물체를 매 FixedUpdate마다 EE에 맞춰 옮긴다. NaN 0건, 100% 안정.</li></ul>
+<h3>자기충돌 — cuRobo 스타일 구 근사</h3>
+<p>로봇이 자기 몸에 부딪히지 않게, cuRobo 방식의 <strong>18개 구(球) 근사</strong>(팔 12 + 본체 3 + 그리퍼 3)로 충돌을 검사했다. 핵심 아이디어는 <strong>부분 클램핑</strong>이다.</p>
+<blockquote><p>초기엔 충돌 예측 시 전체 관절을 멈췄다(All-or-Nothing). 그러면 팔이 통째로 굳는다. → <strong>충돌 쌍의 말단 관절만</strong> 되돌리고 <strong>근위 관절은 자유</strong>롭게 두는 부분 클램핑으로 바꿨다(2026-03-10). "실제 로봇처럼 에피소드 리셋 없이 관통을 막는 물리적 장벽" 역할을 한다.</p></blockquote>
+<hr>
+<h2>4. 삽질: Isaac Sim 방식 비주얼 축 사전 계산 (Sign flip baking)</h2>
+<p>로봇을 화면에 정확히 돌리려면 <strong>ROS(URDF) 좌표 → Unity 좌표</strong> 변환이 매 프레임 필요하다. 관절이 많고 로봇이 많으면 이 변환이 누적 비용이 된다. 그리고 부호(±) 하나 틀리면 팔이 거꾸로 꺾인다.</p>
+<p>Isaac Sim의 아이디어를 빌렸다 — <strong>변환을 런타임이 아니라 에디터 타임에 1회만</strong> 한다.</p>
+<pre><code>핵심 항등식:  AngleAxis(-θ, v) == AngleAxis(θ, -v)
+            → 축 방향에 부호를 "구워 넣으면(bake)" 런타임의 -θ 가 사라진다
+
+에디터 타임:  axis[i] = -(Ros2UnityQuat(RPY(anchorRPY)) × Ros2UnityVec(jointAxis)).normalized
+런타임:       localRot = AngleAxis(+θ, cachedAxis) × initRot   ← 부호 반전 없음</code></pre>
+<p><code>RCABVisualSync</code>는 3단계 우선순위로 동작한다: ① Profile 캐시(변환 0회) → ② URDF 런타임 계산 → ③ initRot 폴백. 검증된 로봇: mycobot_280 ✅, Panda ✅, UR5e ✅.</p>
+<blockquote><p>교훈: <strong>반복 계산은 컴파일 타임/에디터 타임으로 밀어낸다.</strong> 그리고 좌표 부호 같은 건 "런타임 분기"가 아니라 "데이터에 미리 구워 넣어" 분기 자체를 없앤다.</p></blockquote>
+<hr>
+<h2>5. 1종 → 21종, 그리고 재사용 원칙</h2>
+<p>이 구조 위에서 로봇이 빠르게 불어났다. myCobot 280, Panda, UR5e, xArm7, KUKA iiwa, Kinova Gen3, Doosan M0609, UR 시리즈(3e/5e/10e/16e/20/30), Sawyer, Flexiv Rizon4, ViperX300S, Cobotta, TM5-900, ABB IRB 120, FANUC CRX-10iA, Yaskawa SIA10D, Unitree Z1(SingleJaw)… <strong>21종 Pick&amp;Place</strong>.</p>
+<p>이걸 가능하게 한 건 코드가 아니라 <strong>규칙</strong>이었다.</p>
+<blockquote><p>🔴 <strong>범용 시스템 재사용 원칙</strong>: 이미 범용으로 만든 시스템이 있으면 <em>반드시</em> 그것을 쓴다. 로봇별 전용 스크립트를 새로 만들지 않는다.</p></blockquote>
+<h3>위반 사례 (2026-03-15) — 규칙은 피로 적힌다</h3>
+<p>UR5e를 붙이면서, 범용 <code>PickPlaceExpert</code>를 두고 <code>UR5eReachTarget</code>에 Reach→하강→Grasp→Place를 <strong>처음부터 다시 구현</strong>한 일이 있었다. 결과는:</p>
+<ul><li>코드 중복</li><li>ECS 잡기 미동작 (범용 경로가 아니라서)</li><li>시간 낭비</li></ul>
+<p>이 사건 이후 "검증용 스크립트에 기능을 계속 덧붙이지 말 것(scope 확장 금지)"이 명문 규칙이 됐다. <strong>추상화는 만들어 두는 것보다 지키는 게 어렵다.</strong></p>
+<hr>
+<h2>6. 3편 회고</h2>
+<ul><li><strong>로봇은 인터페이스 뒤로.</strong> <code>IRobotController</code> + <code>RobotSetupProfile</code>로 "URDF 하나면 붙는" 구조.</li><li><strong>싸우는 두 물리는 역할을 나눈다.</strong> 모터는 RCAB(PD+FK), 충돌·물체는 Havok. <code>FixedJoint</code> 대신 직접 위치 추적으로 NaN을 0으로.</li><li><strong>반복은 에디터 타임으로, 부호는 데이터로.</strong> Sign flip baking으로 런타임 좌표 변환을 0회로.</li><li><strong>재사용 원칙은 규칙으로 강제.</strong> 추상화를 깨는 건 늘 "이번 한 번만"이다.</li></ul>
+<p>여기까지가 "한 대를 잘 만드는" 단계에서 "여러 대를 같은 틀로 굴리는" 단계로의 도약이었다. <strong>4편</strong>에서는 이 21종을 무대에 올린다 — <strong>멀티로봇 동시 시연, 색깔 분류(Sorting), 로봇 간 물체 전달(Handover)</strong>, 그리고 1,001 에피소드 데이터 수집과 브라우저 데모를 안정화하는 과정이다. 그러나 그 화려한 무대 뒤에서 RCAB의 한 가지 약점이 점점 또렷해진다 — <strong>밀기(Push)</strong> 다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-04">4편 — 멀티로봇·Sorting·Handover·브라우저 시연</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-04" class="chapter">
+<h1>4편. 무대에 올리다 — 멀티로봇·Sorting·Handover와 브라우저 데모 안정화</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 7 (2026-04) 한 줄 요약: 21종 로봇을 무대에 올린다. 4대·10대 동시 운영, 색깔 분류, 로봇 간 전달, 1,001 에피소드 수집. 그리고 브라우저 데모를 안정화하며 만난 버그들 — 그 와중에 <strong>Push가 안 된다</strong>는 그림자가 짙어진다.</p></blockquote>
+<hr>
+<h2>1. 이제는 보여줄 시간</h2>
+<p><a href="#ch-03">3편</a>에서 "URDF 하나면 붙는" 로봇-독립 구조와 RCAB 물리를 만들고 21종까지 늘렸다. Phase 7은 이걸 <strong>시연(demo)</strong> 으로 묶는 단계다. 한 대가 아니라 여러 대가, 단순 집기가 아니라 분류·전달을 하고, 그것이 <strong>브라우저에서</strong> 돌아가야 한다.</p>
+<hr>
+<h2>2. 멀티로봇 동시 운영</h2>
+<h3>4대 동시 Pick&amp;Place</h3>
+<p>서로 다른 로봇 <strong>4대(myCobot + KUKA + UR5e + Panda)</strong> 가 한 씬에서 동시에 Pick&amp;Place를 수행했다(Stage 7-1, 2026-04-01). 핵심은 로봇별 전용 코드 없이, 3편의 범용 컴포넌트(<code>PickPlaceExpert</code>, <code>ECSArmController</code>, <code>RCABVisualSync</code>)를 그대로 4벌 붙였다는 점이다.</p>
+<h3>10대 추론 + 그리퍼 카메라</h3>
+<p>추론 데모에서는 <strong>10대를 격자(5×2)로 배치</strong>(<code>MultiRobotInferenceSetup</code>)하고, 각 로봇의 그리퍼 시점 카메라(128×128)로 이미지를 수집했다.</p>
+<ul><li>로봇별 <code>robot_N/</code> 폴더에 프레임 + <code>metadata.csv</code>(관절각·EE·목표·타임스탬프)</li><li>버그 수정: <code>ECSArmController</code>의 <code>RobotId</code>가 0으로 고정돼 멀티로봇이 섞이던 문제 → robotId 동적 매칭</li><li>검증: 10대 100% 성공, robot_0 기준 <strong>1,787장</strong> 수집</li></ul>
+<hr>
+<h2>3. 새 태스크 — 분류와 전달</h2>
+<p>집기(Pick&amp;Place)를 넘어 두 가지 태스크를 추가했다.</p>
+<table><thead><tr><th>태스크</th><th>내용</th><th>결과</th></tr></thead><tbody><tr><td><strong>Sorting</strong> (F3)</td><td>3색 큐브를 색깔별로 분류</td><td>100% (Phase C, 2026-04-02)</td></tr><tr><td><strong>Handover</strong> (F12)</td><td>로봇 A가 집어 로봇 B에게 전달</td><td>Doosan M0609 Receiver, TableRelay 성공</td></tr></tbody></table>
+<p>Handover가 특히 까다로웠다. 두 로봇의 좌표·타이밍·잡기 인계가 맞물려야 한다. <strong>27-phase 상태기계</strong>로 접근→정렬→전달→해제를 단계화했고, Receiver를 Doosan M0609로 교체(v13)하며 안정화했다. 방안 A(TCP 피드백 보정)로 <strong>45° 기울기 + 2단계 접근</strong>을 써서 TCP 4mm 정확도를 달성했다.</p>
+<hr>
+<h2>4. 1,001 에피소드 — "데이터 회사"의 실체</h2>
+<p><a href="#ch-02">2편</a>에서 정한 정체성("우리는 데이터 생산 도구")을 수치로 증명한 단계다.</p>
+<ul><li><strong>1,001 에피소드</strong> (1차 615 + 2차 386), 총 ~7시간, 약 366K 프레임</li><li>출력: <strong>HDF5 + LeRobot v2.0 + RLDS TFRecord</strong> (454ep 전체 검증)</li><li>수집 파이프라인: <code>PickPlaceExpert</code> 자동 시연 → <code>DemonstrationRecorder</code> 녹화</li></ul>
+<blockquote><p>삽질: <code>DemonstrationRecorder</code>가 0 프레임만 녹화하던 근본 버그가 있었다. 원인은 어이없게도 <strong>Inspector에서 컴포넌트가 disabled</strong> 상태였던 것. "코드가 아니라 씬 직렬화 값을 의심하라"는 교훈(아래 5절에서 다시 나온다).</p></blockquote>
+<hr>
+<h2>5. 브라우저 데모 안정화 — 버그들의 전당</h2>
+<p>가장 험난했던 건 "되는 데모"를 "브라우저에서도 안 죽는 데모"로 만드는 일이었다(Stage 7-4, 2026-04-17). 여기서 나온 버그들은 거의 모두 <strong>서버(물리)와 브라우저(렌더)를 분리</strong>한 아키텍처(<a href="#ch-01">1편</a>)의 경계에서 터졌다.</p>
+<h3>① 큐브 3개가 동시에 "들림"</h3>
+<p>Panda가 큐브 하나를 잡았는데 화면에선 큐브 3개가 동시에 따라왔다.</p>
+<pre><code class="language-csharp">// ❌ robot별 판정 — 그 로봇이 뭐든 잡으면 모든 큐브가 held
+held = arm.IsGrasping;
+
+// ✅ object별 판정 — 이 큐브가 그 EE에 잡혔을 때만
+held = (arm.GraspedObjectEntity == thisCubeEntity);</code></pre>
+<blockquote><p>이 버그는 AI 3종(Gemini/Claude/OpenAI)에게 동시에 물어 교차검증했는데, <strong>OpenAI만 "held가 robot별이라 그렇다"</strong> 는 핵심을 짚었다. 여러 모델에 같은 문제를 던지는 건 의외로 값싼 디버깅이다.</p></blockquote>
+<h3>② 색이 깜빡이고 프레임이 튄다</h3>
+<pre><code class="language-csharp">rend.material.color = c;   // ❌ Material 인스턴스 복제 → 누수 → 웹 GC 스파이크 → 렌더 스킵</code></pre>
+<p>→ <a href="#ch-01">1편</a>과 동일한 처방: <strong><code>MaterialPropertyBlock</code> + <code>_BaseColor</code></strong>. 이 규칙이 또 우리를 구했다.</p>
+<h3>③ WebGL에서 큐브가 핑크색</h3>
+<p><code>Shader.Find()</code>가 WebGL 빌드에서 셰이더가 스트리핑돼 실패. → <code>Assets/Resources/</code>에 머티리얼을 미리 포함해 <strong>강제 번들</strong>하고 <code>sharedMaterial</code> 사용.</p>
+<h3>④ WS 서버가 통째로 죽는다 (exit 139)</h3>
+<pre><code class="language-csharp">async void BroadcastAsync() { ... }   // ❌ 미처리 예외 = 프로세스 크래시
+async Task BroadcastAsync() { ... }   // ✅ async Task + fire-and-forget</code></pre>
+<h3>⑤ Inspector가 코드 기본값을 덮는다</h3>
+<p><code>public int x = 0</code> 코드 기본값을, 씬에 직렬화된 값이 조용히 덮어쓴다. → 강제가 필요하면 <code>Awake()</code>에서 <code>#if !UNITY_EDITOR</code> 재할당.</p>
+<blockquote><p>종합 교훈: <strong>분리 아키텍처의 버그는 "경계"에서 산다.</strong> robot↔object, 서버 상태↔렌더 상태, 코드 기본값↔직렬화 값. 어느 쪽이 진실인지 매번 명시해야 한다.</p></blockquote>
+<hr>
+<h2>6. 무대 뒤의 그림자 — Push가 안 된다</h2>
+<p>화려한 시연 뒤에서, 한 가지 태스크만 유독 망가져 있었다. <strong>밀기(Push)</strong> 다.</p>
+<ul><li>Pick&amp;Place·Sorting·Handover는 잘 됐다. 그런데 Push는 시연용으로 겨우 <strong>10~20%</strong>.</li><li>원인은 RCAB의 본질에 있었다. RCAB은 관절을 <strong>운동학적으로 위치 설정(Kinematic teleport)</strong> 한다. 물체를 "민다"는 건 <strong>접촉력(contact force)</strong> 의 문제인데, teleport 방식엔 안정적 접촉력이 없다.</li><li>물체를 EE 위치에 강제 보정하는 programmatic 우회로 수치를 올려봤지만, 그건 물리가 아니라 <strong>스크립트 편법</strong>이었다.</li></ul>
+<p>이때까지도 "파라미터를 더 만지면 되겠지" 했다. 하지만 <a href="#ch-05">5편</a>에서 밝혀지듯, 이건 <strong>튜닝으로 풀리는 문제가 아니었다.</strong> 아키텍처의 한계였다.</p>
+<hr>
+<h2>7. 4편 회고</h2>
+<ul><li><strong>범용 컴포넌트의 보상.</strong> 4대·10대 멀티로봇을 전용 코드 없이 올린 건 3편의 추상화 덕분이었다.</li><li><strong>분리 아키텍처의 청구서.</strong> 브라우저 안정화 버그는 전부 "서버↔클라이언트 경계"에서 나왔다.</li><li><strong>여러 AI에 물어라.</strong> held 버그는 OpenAI만 짚었다. 교차검증은 싸다.</li><li><strong>그림자를 직시하라.</strong> Push 10~20%는 "더 튜닝하면 된다"가 아니라 "엔진을 바꿔야 한다"의 신호였다.</li></ul>
+<p>여기까지가 <strong>1기 — ECS/RCAB 시대</strong>의 마지막이다. 21종 로봇, 1,001 에피소드, 브라우저 데모까지 — 많은 걸 이뤘지만, Push라는 벽 앞에서 더 근본적인 질문이 떠올랐다. <strong>5편</strong>은 이 시리즈의 전환점이다: <em>"잘 돌아가는 1기를 왜 버리고, 물리 엔진을 통째로 MuJoCo로 갈아치웠는가."</em></p>
+<hr>
+<p><em>다음 편: <a href="#ch-05">5편 — 벽에 부딪히다: RCAB push의 한계와 MuJoCo 전환</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-05" class="chapter">
+<h1>5편. 벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: 전환점 — ADR-0008 / ADR-0009 (2026-04-25) 한 줄 요약: 21종 로봇이 돌아가는데도 Push만은 끝내 안 됐다. 그 이유를 파고들자 "튜닝 문제"가 아니라 "아키텍처 문제"였다. 잘 굴러가던 1기를 멈추고, 물리 엔진을 MuJoCo로 갈아치우기로 한 날의 기록.</p></blockquote>
+<hr>
+<h2>1. 잘 되는데, 왜 갈아엎나</h2>
+<p><a href="#ch-04">4편</a>까지 — 21종 로봇, 1,001 에피소드, 멀티로봇 시연, 브라우저 데모. 겉으로는 성공적이었다. 그런데 두 방향에서 동시에 "이대로는 안 된다"는 신호가 왔다.</p>
+<ul><li><strong>밖에서</strong>: Stage 7 시연을 본 주변의 평가는 냉정했다. "비즈니스 모델이 뭐냐", "NVIDIA Isaac Sim 카피 아니냐." 기술 품질이 아니라 <em>포지셔닝</em>에 대한 의문이었다. (이 사업적 고민은 ADR-0008 '듀얼 트랙 전략'으로 정리됐는데, 이 글은 기술 전환에 집중하므로 가볍게만 짚는다.)</li><li><strong>안에서</strong>: Push가 끝내 안 됐다. 그리고 그 원인을 파고들수록, 문제가 한 곳이 아니라는 게 드러났다.</li></ul>
+<p>2026-04-25, 5인 페르소나 토론과 외부 AI 4종 자문을 거쳐 결론이 났다. <strong>물리 엔진을 MuJoCo로 바꾼다.</strong> 이 글은 그 결정의 근거를 정리한다.</p>
+<hr>
+<h2>2. 첫 번째 진실 — 우리 "RCAB"은 RCAB이 아니었다</h2>
+<p>가장 뼈아픈 자기 고백부터. <a href="#ch-03">3편</a>에서 도입한 RCAB은 이름이 잘못됐다.</p>
+<p>학술적으로 <strong>RCAB(Reduced Coordinate Articulation Body)</strong> 는 관절 자유도를 최소 좌표로 표현하고 운동 방정식을 적분하는 방식을 말한다. MuJoCo, MJX, Featherstone이 이 계통이다. 진짜 RCAB이라면 <strong>접촉력 피드백, 관절 가속도 연산, 구속력 계산</strong>을 제공해야 한다.</p>
+<p>그런데 우리 구현체는 실제로는 이랬다.</p>
+<pre><code>"RCAB" 실체 =  PD 제어기 + FK 연산 + 관절각 Clamp
+            =  물리 시뮬레이션이 아니라 운동학적 위치 설정(Kinematic Pose Setting)
+            =  충돌·마찰·접촉력은 전부 Havok에 위임</code></pre>
+<p>이름엔 "Reduced Coordinate"가 붙었지만 내부는 <strong>서보 제어 + FK</strong>였다. 진짜 동역학(dynamics)이 없었다. 그래서 "힘으로 미는" 동작이 원리적으로 불가능했다.</p>
+<hr>
+<h2>3. 두 번째 진실 — Push는 튜닝으로 풀리는 문제가 아니었다</h2>
+<p>Push 실패가 파라미터 문제가 아님을 확인한 게 결정적이었다.</p>
+<pre><code>[제어 루프에 필요한 것]
+로봇이 물체에 가한 힘(contact force) → 제어기로 피드백 → 다음 명령 보정
+
+[우리 아키텍처의 현실]
+Havok ──(위치)──▶ ECS        ← 단방향만 지원
+ECS  ──(힘)──X──▶ Havok       ← 접촉력을 제어 루프로 못 가져온다</code></pre>
+<p>ECS-Havok 인터페이스는 <strong>단방향(Havok → ECS 위치)</strong> 이었다. 밀기에서 핵심인 "내가 가한 힘"을 제어 루프가 알 수 없었다. 물체를 EE 위치에 강제로 끌어다 붙이는 programmatic 우회로 40~50%까지 올렸지만, 그건 물리가 아니라 <strong>스크립트 편법</strong>이었다.</p>
+<blockquote><p>핵심: <strong>이 한계는 ECS-Havok 분리 아키텍처가 유지되는 한 절대 해소되지 않는다.</strong> 파라미터 100개를 만져도 단방향 인터페이스는 양방향이 되지 않는다.</p></blockquote>
+<p>(이후 사용자는 이를 더 강하게 정리했다 — "RCAB push는 측정 가치 없을 만큼 전혀 동작하지 않는다." 그래서 <a href="#ch-10">10편</a>의 VLA 단계에서 RCAB와의 정량 비교 자체가 폐기된다.)</p>
+<hr>
+<h2>4. 세 번째 진실 — Havok이 미래를 막는다</h2>
+<p>기술적 막다른 길이 하나 더 있었다. <strong>Havok Physics for Unity는 Unity 6.3 LTS에서 공식 지원 목록에서 빠진다.</strong></p>
+<ul><li>Havok에 의존하는 한 Unity 6.3 LTS 업그레이드가 <strong>불가능</strong>해진다(의존 코드 전면 파괴).</li><li>즉 현재 스택을 유지하면 <strong>Unity 버전 락인</strong>. 보안 패치·WebGPU API 업데이트·DOTS 신기능을 못 받는다.</li></ul>
+<p>"지금 되는 것"을 위해 "앞으로 못 가는" 구조였다.</p>
+<hr>
+<h2>5. 그렇다면 무엇으로 — 물리 엔진 비교</h2>
+<p>대안을 찾을 때 학술적 근거를 봤다. Erez·Tassa·Todorov의 <em>"Simulation Tools for Model-Based Robotics"</em> (ICRA 2015)와 SimBenchmark의 결론은 일관됐다.</p>
+<table><thead><tr><th>엔진</th><th>manipulation 정확도</th><th>contact 안정성</th><th>RL 학습 속도</th></tr></thead><tbody><tr><td><strong>MuJoCo</strong></td><td><strong>1위</strong></td><td><strong>1위</strong></td><td><strong>1위</strong></td></tr><tr><td>Bullet</td><td>2위</td><td>3위</td><td>2위</td></tr><tr><td>ODE</td><td>3위</td><td>4위</td><td>3위</td></tr><tr><td>PhysX</td><td>4위</td><td>2위</td><td>4위</td></tr></tbody></table>
+<p>MuJoCo의 우위는 <strong>generalized coordinate + Gauss 원리 기반 contact solver</strong>에서 온다. 집기·밀기·끼우기·나사 조임처럼 <strong>접촉이 빈번한 manipulation</strong>에서 특히 두드러진다. 우리가 못 한 바로 그 영역이다.</p>
+<h3>결정타 — 생태계 정렬</h3>
+<p>기술만이 아니었다. <strong>Gemini Robotics SDK(DeepMind)가 MuJoCo를 1st-party로 지원</strong>한다. MuJoCo는 DeepMind가 2021년 인수 후 오픈소스화(Apache 2.0)한 엔진이라, SDK와 같은 회사 제품이다. fine-tuning 파이프라인·시뮬레이션 표준·데모 수집 프로토콜이 전부 MuJoCo 기반으로 명세돼 있다.</p>
+<p>데이터를 만드는 우리가, <em>데이터를 먹는 쪽(VLA)</em> 의 표준 엔진과 같아진다는 뜻이었다. (<a href="#ch-10">10편</a>에서 이게 그대로 현실이 된다.)</p>
+<hr>
+<h2>6. 기각된 길들</h2>
+<p>MuJoCo로 가기 전, 다른 길도 진지하게 검토하고 하나씩 접었다.</p>
+<table><thead><tr><th>대안</th><th>기각 이유</th></tr></thead><tbody><tr><td><strong>MJX (MuJoCo XLA)</strong></td><td>RL 속도는 빠르나 실시간 시각화·WS·Unity 통합이 미성숙. Phase C 이후 보조로 보류</td></tr><tr><td><strong>PhysX SDK 5 직접 통합</strong></td><td>비공식·Unity 내부 PhysX와 충돌 위험. 게다가 Isaac Sim의 엔진이 PhysX라 "카피" 구조 강화</td></tr><tr><td><strong>Unity ArticulationBody</strong></td><td>공식 문서가 "cross-platform 결정론적 시뮬레이션을 보장 안 함" 명시. <strong>재현성</strong>이 데이터 생산의 생명인데 탈락</td></tr><tr><td><strong>NVIDIA Isaac Sim</strong></td><td>Omniverse 종속 + 서버 GPU(A100) 필수 → "CPU 서버" 차별점과 정면 충돌</td></tr><tr><td><strong>Genesis</strong></td><td>RL 속도는 인상적이나 manipulation/contact 검증 사례 부족</td></tr><tr><td><strong>Gazebo Sim</strong></td><td>ROS 2엔 강하나 contact 정확도 열위 + Gemini SDK 1st-party 아님</td></tr></tbody></table>
+<p>특히 <strong>ArticulationBody 기각</strong>이 의미심장하다. 재현성(같은 seed·버전 → trajectory 차이 &lt; 1cm)은 <em>학습 데이터의 신뢰도</em> 그 자체다. 결정론을 보장 못 하는 엔진은, 아무리 편해도 데이터 회사에겐 쓸 수 없었다.</p>
+<hr>
+<h2>7. 결정 — MuJoCo 채택과 Phase A 로드맵</h2>
+<p><strong>MuJoCo C++ + Unity 1st-party Plugin을 물리 엔진으로 채택</strong>하고, 가장 작은 검증(Panda 1대)부터 시작하기로 했다.</p>
+<pre><code>Phase A (1~2개월) : Panda 단일 PoC — "MuJoCo가 RCAB보다 나은가"를 수치로 증명
+Phase B (2~4개월) : 로봇 4대+ 마이그레이션, RCAB ECS 시스템 5종 제거
+Phase C (4~6개월) : 공장 트윈 + AMR + 학습 데이터 파이프라인 완성
+Phase D (6~12개월): Havok/ECS 물리 제거 → Unity 6.3 LTS 업그레이드</code></pre>
+<p>Phase A의 합격 기준(Gate)을 <strong>수치로 못 박은</strong> 게 중요하다. "되는 것 같다"가 아니라 측정이다.</p>
+<table><thead><tr><th>항목</th><th>목표</th><th>(구 RCAB)</th></tr></thead><tbody><tr><td>Reach 성공률</td><td>95%+</td><td>~100% (유지 확인)</td></tr><tr><td><strong>Push 성공률</strong></td><td><strong>90%+</strong></td><td><strong>40~50% (편법 포함)</strong></td></tr><tr><td>WS 9091 스트리밍</td><td>Stage 7과 시각적으로 동일</td><td>—</td></tr><tr><td>데이터 export</td><td>RLDS / LeRobot v3.0</td><td>v2.0</td></tr><tr><td><strong>재현성</strong></td><td>같은 seed·버전 → <strong>&lt; 1cm</strong></td><td>보장 없음</td></tr></tbody></table>
+<p>그리고 분리 원칙도 정했다 — <strong>물리만 MuJoCo, 시각화는 Unity URP, LiDAR는 Unity Raycast.</strong> MuJoCo의 약점(native vision/LiDAR)을 Unity 강점으로 메우는 설계다.</p>
+<blockquote><p>또 하나의 규칙: <strong>로그 기반 완료 판정 금지.</strong> 시각 증거(스크린샷/영상) + 사용자 최종 판정으로만 Gate를 통과시킨다. "로그상 됐다"는 함정을 너무 많이 봤다.</p></blockquote>
+<hr>
+<h2>8. 5편 회고 — 잘 되는 걸 멈추는 용기</h2>
+<ul><li><strong>이름을 정직하게.</strong> "RCAB"이라 불렀지만 실은 PD+FK였다. 잘못된 명명이 능력에 대한 착시를 만든다.</li><li><strong>튜닝 한계와 구조 한계를 구분하라.</strong> Push는 파라미터가 아니라 단방향 인터페이스의 문제였다. 구조 문제는 구조로만 풀린다.</li><li><strong>"지금 되는 것"이 "앞으로 못 가는 것"일 수 있다.</strong> Havok 락인이 그랬다.</li><li><strong>재현성은 타협 불가.</strong> 데이터 회사에게 결정론 없는 엔진은 선택지가 아니다.</li><li><strong>표준에 정렬하라.</strong> 데이터를 먹는 쪽(Gemini/VLA)의 엔진과 같아지는 건 공짜로 얻는 해자다.</li></ul>
+<p>여기서 <strong>2기 — MuJoCo 시대</strong>가 시작된다. <strong>6편</strong>은 그 첫 챕터다. "MuJoCo Plugin이 Unity 6.2에서 정말 도는가?"라는 Week 1의 떨리는 검증부터, Reach 100% → Push 95% → Headless 스트리밍 → 표준 데이터 출력까지 — Phase A의 5단계 Gate를 하나씩 통과하는 과정이다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-06">6편 — MuJoCo Phase A: 5단계의 검증</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-06" class="chapter">
+<h1>6편. MuJoCo Phase A — 5단계의 검증</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase A, Week 1~5 (2026-04-25 ~ 04-26) 한 줄 요약: "MuJoCo가 RCAB보다 나은가"를 말이 아니라 수치로 증명하는 단계. Plugin이 Unity 6.2에서 도는가(Week 1)부터 Reach 100% → Push 95% → Headless 60Hz → 표준 데이터까지, 5개 Gate를 하나씩 통과한다.</p></blockquote>
+<hr>
+<h2>1. 2기의 첫 발 — 가장 작게, 가장 확실하게</h2>
+<p><a href="#ch-05">5편</a>에서 MuJoCo로 가기로 결정했다. 하지만 결정과 검증은 다르다. Phase A의 철칙은 <strong>"Panda 1대로, 수치로 증명"</strong> 이었다. 거창한 마이그레이션이 아니라, 합격 기준(Gate) 5개를 정해 두고 하나씩 통과시키는 방식이다.</p>
+<p>그리고 한 가지 원칙을 다시 못 박았다 — <strong>로그 기반 완료 판정 금지.</strong> 시각 증거 + 직접 판정으로만 Gate를 연다.</p>
+<hr>
+<h2>2. Week 1 — Plugin이 Unity 6.2에서 도는가</h2>
+<p>가장 큰 리스크가 가장 먼저였다. MuJoCo Unity Plugin 공식 문서는 "Unity 2020.2+"만 명시한다. 우리는 <strong>6000.2.10f1(6.2)</strong> 이다. 안 되면 C API를 직접 p/invoke하는 Plan B까지 준비했다.</p>
+<p>결과: <strong>MuJoCo 3.8.0 Plugin이 Unity 6.2에서 정상 동작.</strong> Plan B 불필요.</p>
+<p>핵심 셋업에서 배운 것:</p>
+<pre><code>- Windows native dll은 강제 경로로:  %USERPROFILE%\MuJoCo\bin\mujoco.dll
+- MjScene은 Singleton 패턴으로 접근  (MjScene.Instance.Model / .Data)
+- 검증은 가장 단순한 물리로:  falling_box 가 중력으로 떨어져 Y≈0.0996m에 정착</code></pre>
+<p><code>falling_box</code>가 중력을 받아 바닥에 멈추는 — 그 단순한 장면이 시각 증거 2건으로 남았다. "물리가 진짜 돈다"는 첫 확인이었다.</p>
+<hr>
+<h2>3. Week 2 — Reach: 100/100</h2>
+<p>다음은 도달(Reach). <a href="#ch-05">5편</a>의 분리 원칙대로, IK는 Python으로 풀고 자세는 Plugin이 표현한다.</p>
+<ul><li><strong>Python <code>mink</code> IK</strong> 로 목표 자세의 관절각을 풀고,</li><li><strong>Unity Plugin</strong> 이 그 자세를 kinematic으로 검증.</li><li>Python 환경: <code>scripts/ik_solver/.venv</code> (mujoco / mink / h5py).</li></ul>
+<p>결과: <strong>100 / 100 = 100.0%</strong>, 평균 오차 <strong>0.020 cm</strong>.</p>
+<p>구 RCAB의 Reach(~100%)를 그대로 재현했다. Gate 1 통과. 하지만 진짜 시험은 다음이었다.</p>
+<hr>
+<h2>4. Week 3 — Push: 95/100 (편법 없이)</h2>
+<p><a href="#ch-04">4편</a>·<a href="#ch-05">5편</a>에서 RCAB이 끝내 못 넘은 그 벽. RCAB은 programmatic 우회로도 40~50%였다. MuJoCo는 어땠나.</p>
+<p>결과: <strong>95 / 100 = 95.0%</strong>, 평균 오차 <strong>0.741 cm</strong>. <strong>스크립트 편법 없이, 진짜 접촉력으로.</strong></p>
+<p>이게 가능했던 건 MuJoCo가 <strong>PD 제어 + contact solver</strong>로 접촉력을 제대로 계산하기 때문이다. 그리고 작은 비밀 하나가 있었다.</p>
+<blockquote><p><strong>v1 → v3 결정타: EE의 z를 큐브의 <em>중심</em> 높이에 맞춘다.</strong> 너무 높으면 큐브 위를 스치고, 너무 낮으면 바닥에 걸린다. 접촉점을 물체 중심으로 가져가자 성공률이 뛰었다. "접촉이 일어나는 높이"를 정확히 잡는 게 push의 핵심이었다.</p></blockquote>
+<p>40~50%(편법) → <strong>95%(정직한 물리)</strong>. 이 한 수치가 <a href="#ch-05">5편</a>의 모든 논증을 증명했다. <em>엔진을 바꾼 게 옳았다.</em></p>
+<hr>
+<h2>5. Week 4 — Headless 스트리밍 60Hz</h2>
+<p>데이터를 대량 생산하려면 <strong>Headless(화면 없는) 서버</strong>가 60Hz로 안정 송신해야 한다. <a href="#ch-01">1편</a>의 서버/클라이언트 분리 아키텍처를 MuJoCo 위에서 재현하는 것이다.</p>
+<p>결과: <strong>WS 9091, 60.0Hz 안정 송신</strong> (79회 측정 평균 60.0Hz).</p>
+<p>여기서 만난 함정:</p>
+<blockquote><p><strong>Editor는 30Hz에서 막힌다.</strong> Unity 에디터의 프레임 처리 특성상 Editor 모드에선 30Hz 캡이 걸렸다. Gate(60Hz)는 <strong>Headless 빌드에서만</strong> 통과했다. "에디터에서 안 되니 실패"가 아니라, "Headless에서 되니 성공"이 정답이었다 — 실제 데이터 생산은 Headless로 돌기 때문.</p></blockquote>
+<p>스트리밍 패턴의 교훈도 쌓였다: Plugin Instance를 캐싱하고, async write를 sync로 정리하고, <code>sendRate</code>를 프레임레이트보다 크게 잡는다(나중에 <a href="#ch-07">7편</a>에서 "URP는 sendRate=120 필수"로 구체화된다).</p>
+<hr>
+<h2>6. Week 5 — 표준 데이터 출력</h2>
+<p>마지막 Gate는 데이터다. 시연을 <strong>3대 표준 포맷</strong>으로 동시에 떨어뜨린다.</p>
+<ul><li>1 epoch = 10 에피소드 × 1,600 step</li><li>출력: <strong>HDF5 + LeRobot v3.0 + RLDS</strong></li><li>검증: 3형식의 메타데이터 <strong>6/6 일치</strong></li></ul>
+<p><a href="#ch-02">2편</a>의 LeRobot v2.0에서 <strong>v3.0</strong> 으로 올라간 게 중요하다. 이 v3.0 경로가 <a href="#ch-10">10편</a>의 VLA 데이터 생성의 토대가 된다.</p>
+<hr>
+<h2>7. Phase A 성적표 — Gate 5/5</h2>
+<table><thead><tr><th>Gate</th><th>목표</th><th>달성</th><th>구 RCAB</th></tr></thead><tbody><tr><td>Week 1 Plugin</td><td>Unity 6.2 동작</td><td>✅ MuJoCo 3.8.0 정상</td><td>—</td></tr><tr><td>Week 2 Reach</td><td>95%+</td><td>✅ <strong>100%</strong> (err 0.020cm)</td><td>~100%</td></tr><tr><td>Week 3 <strong>Push</strong></td><td>90%+</td><td>✅ <strong>95%</strong> (err 0.741cm, 편법 0)</td><td>40~50% (편법 포함)</td></tr><tr><td>Week 4 Headless</td><td>60Hz</td><td>✅ <strong>60.0Hz</strong> (Headless)</td><td>—</td></tr><tr><td>Week 5 데이터</td><td>RLDS/LeRobot v3.0</td><td>✅ 3형식 메타 6/6</td><td>v2.0</td></tr></tbody></table>
+<p><strong>Phase A Gate 5/5 완료.</strong> MuJoCo는 RCAB보다 나았다 — 그것도 가장 약했던 Push에서 가장 크게.</p>
+<hr>
+<h2>8. 6편 회고</h2>
+<ul><li><strong>가장 큰 리스크를 Week 1에.</strong> "Plugin이 6.2에서 도는가"를 맨 먼저 깨서 Plan B 불확실성을 일찍 제거했다.</li><li><strong>수치가 논증을 끝낸다.</strong> Push 40~50%(편법) → 95%(정직). 한 줄의 수치가 전환 결정을 정당화했다.</li><li><strong>"되는 환경"을 정확히.</strong> Editor 30Hz cap에 좌절하지 말고, 실제 생산 환경(Headless)에서의 60Hz로 판정.</li><li><strong>접촉의 높이.</strong> push는 EE z를 물체 중심에. 물리는 디테일에서 갈린다.</li></ul>
+<p>Panda 한 대로 증명은 끝났다. 이제 <strong>라인업</strong>이다. <strong>7편</strong>에서는 재현성(B-0)을 먼저 박고, Panda(B-1) → UR5e(B-2) → Doosan·myCobot·LimoCobot(B-3) → SO-ARM101까지 <strong>6종 로봇을 같은 틀로</strong> 마이그레이션한다. URDF를 MJCF로 자동 변환하는 파이프라인과, 로봇마다 다른 함정들이 등장한다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-07">7편 — Phase B: 로봇 6종 라인업 마이그레이션</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-07" class="chapter">
+<h1>7편. Phase B — 로봇 6종 라인업 마이그레이션</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase B (B-0 ~ B-3 + SO-ARM101, 2026-04-26 ~ 06-01) 한 줄 요약: Panda 한 대로 증명했으니, 이제 라인업이다. 재현성을 먼저 못 박고(B-0), Panda → UR5e → Doosan → myCobot → LimoCobot → SO-ARM101을 같은 틀로 옮긴다. URDF→MJCF 자동 변환 파이프라인과, 로봇마다 다른 함정들.</p></blockquote>
+<hr>
+<h2>1. 한 대의 증명에서 여러 대의 체계로</h2>
+<p><a href="#ch-06">6편</a>에서 Panda 1대로 "MuJoCo가 낫다"를 수치로 증명했다. Phase B의 목표는 다르다 — <strong>"새 로봇을 얼마나 적은 비용으로 추가할 수 있는가"</strong>. <a href="#ch-03">3편</a>의 로봇-독립 철학을, 이번엔 MuJoCo 위에서 다시 세운다.</p>
+<hr>
+<h2>2. B-0 — 재현성을 먼저 박는다</h2>
+<p>라인업을 늘리기 전에, 가장 먼저 한 일은 <strong>재현성 고정</strong>이었다. <a href="#ch-05">5편</a>에서 ArticulationBody를 기각한 이유가 바로 재현성이었으니, MuJoCo에서는 그것부터 증명해야 했다.</p>
+<ul><li>ADR-0010으로 Phase B 마이그레이션 방침을 박제.</li><li>같은 seed·버전으로 두 번 돌려 <strong>trajectory 차이 bit-exact(0mm)</strong> 확인.</li><li>이 시점에 <code>mujoco_poc/</code>(Phase A 실험장)를 freeze하고, 본 프로젝트(<code>PhysicalAI_Sim/</code>)에서 진행하도록 정리.</li></ul>
+<blockquote><p>재현성을 "나중에 확인할 것"이 아니라 "라인업의 전제"로 둔 게 핵심이다. 데이터가 결정론적이지 않으면 그 위에 쌓는 모든 게 모래성이다.</p></blockquote>
+<hr>
+<h2>3. B-1 — Panda 마이그레이션, 5단계</h2>
+<p>첫 로봇을 <em>본 프로젝트로</em> 옮기며 5단계 체크리스트를 만들었다. 이 5단계가 이후 모든 로봇의 템플릿이 된다.</p>
+<table><thead><tr><th>단계</th><th>내용</th><th>핵심 교훈</th></tr></thead><tbody><tr><td>B-1-1</td><td>Plugin 등록(옵션 A)</td><td><code>falling_box</code> Y=0.0996m 정착으로 물리 확인</td></tr><tr><td>B-1-2</td><td>panda 자산 복사 + MJCF Importer</td><td>37MB(165파일), body 12 / hinge 7 / slide 2 / actuator 8</td></tr><tr><td>B-1-3</td><td>Bridge 구현</td><td><code>MujocoActuatorBridge : IRobotController</code>, <code>csc.rsp</code>에 <code>-unsafe</code></td></tr><tr><td>B-1-4</td><td>PushVerifier</td><td>100 trial <strong>80%</strong></td></tr><tr><td>B-1-5</td><td>Streamer</td><td>Headless <strong>60.0Hz</strong></td></tr></tbody></table>
+<h3>B-1-3: 옛 인터페이스에 새 엔진을 끼우다</h3>
+<p><code>MujocoActuatorBridge</code>가 <a href="#ch-03">3편</a>의 <strong><code>IRobotController</code></strong> 를 그대로 구현한다. 즉 상위 코드(태스크·Expert)는 물리 엔진이 RCAB에서 MuJoCo로 바뀐 걸 모른다. 추상화가 엔진 교체를 흡수했다. (MuJoCo 포인터를 다루느라 <code>csc.rsp</code>에 <code>-unsafe</code>를 켜야 했다.)</p>
+<h3>B-1-4: 가장 비싼 한 줄 — <code>mj_resetData</code></h3>
+<p>PushVerifier(100회 자동 검증)가 처음엔 <strong>46%</strong> 에서 헤맸다. 원인은 trial 사이에 시뮬레이션 상태가 깨끗이 초기화되지 않은 것이었다.</p>
+<pre><code class="language-python"># trial마다 반드시 데이터 전체를 리셋
+mujoco.mj_resetData(model, data)   # ← 이 한 줄로 46% → 80%</code></pre>
+<blockquote><p>함정 둘: <code>mj_resetDataKeyframe</code>은 쓰지 말 것(keyframe 상태가 끼어든다). multi-trial 검증에선 <strong><code>mj_resetData</code>로 완전 초기화</strong>가 정석이다. 이 패턴은 이후 <a href="#ch-09">9편</a>의 push 대장정 내내 쓰인다.</p></blockquote>
+<hr>
+<h2>4. B-2 — UR5e: 일반화의 시험대</h2>
+<p>두 번째 로봇 UR5e의 진짜 목적은 "UR5e를 돌리는 것"이 아니라 <strong>"Panda 전용으로 짠 게 없는지 확인하는 것"</strong> 이었다.</p>
+<ul><li><strong><code>RobotConfig</code>(ScriptableObject) 패턴</strong> 도입 — 로봇별 차이를 코드가 아니라 데이터(SO)로.</li><li>Bridge를 일반화하되 <strong>panda 회귀 0</strong> (B-1-4의 bit-exact 유지).</li><li>결과: UR5e Reach <strong>20/20 = 100%</strong>, 평균 오차 0.025cm.</li></ul>
+<h3>삽질: actuator 정렬은 알파벳 순이 아니다</h3>
+<p>UR5e에서 관절이 엉뚱하게 움직였다. 원인은 actuator 매핑이었다.</p>
+<blockquote><p>actuator 정렬은 <strong>알파벳 순도, 선언 순도 아니다.</strong> <code>config.actuatorNames</code>의 <strong>인덱스 순</strong>으로 맞춰야 한다. 이름으로 정렬하면 joint2와 joint10이 뒤바뀌는 식의 사고가 난다. 로봇별 <code>RobotConfig</code>에 명시적 순서를 박는 게 답이었다.</p></blockquote>
+<p>이게 <code>RobotConfig</code> 패턴의 가치를 증명했다. 로봇마다 다른 "순서"를 코드가 아니라 데이터로 들고 있으니, 새 로봇은 SO만 채우면 됐다.</p>
+<hr>
+<h2>5. B-3 — URDF→MJCF 자동 변환 파이프라인</h2>
+<p>세 번째부터는 로봇 자산(URDF) 자체가 제각각이었다. 수작업 변환은 한계라, <strong>자동 변환 파이프라인</strong>을 만들었다.</p>
+<h3>Doosan M0609 + Robotiq 2F-85</h3>
+<pre><code>URDF → (urdf_to_mjcf_doosan.py: MjSpec) → MJCF
+        ├─ DAE 메시 → OBJ 자동 변환
+        └─ mimic 관절 5건 자동 처리 (그리퍼 연동)</code></pre>
+<ul><li>Reach <strong>20/20 = 100%</strong>.</li><li>함정: 그리퍼 cylinder가 화면을 가렸다. → MJCF에서 <code>group="3"</code> 으로 두면 <strong>Plugin이 자동으로 visual을 숨기되 collision은 보존</strong>한다. (시각/충돌 분리의 깔끔한 활용.)</li></ul>
+<h3>myCobot 280 — 분리형 URDF와 mesh scale 지옥</h3>
+<p>myCobot은 URDF가 <strong>분리형</strong>(여러 파일)이고, mesh 단위가 <strong>mm/m 혼재</strong>였다.</p>
+<ul><li><code>step0_merge</code>로 분리형 URDF를 하나로 통합.</li><li><strong>mesh scale 자동 감지</strong> — 어떤 메시는 mm, 어떤 건 m. 바운딩 박스 크기로 단위를 추정해 자동 보정.</li><li>Reach <strong>20/20 = 100%</strong>. (단, link1~5 visual mesh가 안 보이는 잔여 이슈는 남았다 — base+gripper만 표시.)</li></ul>
+<h3>LimoCobot — 5번째 로봇</h3>
+<p>myCobot + parallel gripper + Camera_flange 구성. 여기서 로봇 식별의 미묘함을 배웠다. 동일 joint name을 가진 씬은 격리해야 하고, parallel/up 그리퍼 구분은 <strong>정면 줌(front view)</strong> 으로 봐야 확실했다.</p>
+<hr>
+<h2>6. SO-ARM101 — 6번째, LeRobot 표준 로봇</h2>
+<p>마지막은 LeRobot 생태계의 표준 로봇 <strong>SO-ARM101</strong>. VLA(<a href="#ch-10">10편</a>)를 내다본 선택이었다.</p>
+<ul><li>공식 MJCF + binary STL 13개. body 7 / hinge 6 / actuator 6.</li><li>그리퍼가 <strong>단일 hinge</strong>(equality 없음) — myCobot의 4-bar 지옥(<a href="#ch-08">8편</a>)과 정반대로 단순했다.</li><li>함정: <strong>Plugin은 binary STL만 지원</strong>(ASCII STL 미지원). 그리고 <code>execute_code</code>가 안 먹어서 메뉴 기반 import로 자산화.</li></ul>
+<p>이 SO-ARM101이 <a href="#ch-09">9편</a>에서 Unity push lateral <strong>100%</strong> 를 찍고, <a href="#ch-10">10편</a>에서 VLA PoC의 주인공이 된다.</p>
+<hr>
+<h2>7. 라인업 성적표 — 6종</h2>
+<table><thead><tr><th>#</th><th>로봇</th><th>그리퍼</th><th>Reach</th><th>비고</th></tr></thead><tbody><tr><td>1</td><td>Panda</td><td>parallel</td><td>(Phase A)</td><td>기준 로봇</td></tr><tr><td>2</td><td>UR5e</td><td>(Robotiq)</td><td>20/20</td><td>RobotConfig 패턴 확립</td></tr><tr><td>3</td><td>Doosan M0609</td><td>Robotiq 2F-85</td><td>20/20</td><td>URDF→MJCF 자동변환</td></tr><tr><td>4</td><td>myCobot 280</td><td>4-bar</td><td>20/20</td><td>분리형 URDF + scale 자동감지</td></tr><tr><td>5</td><td>LimoCobot</td><td>parallel</td><td>—</td><td>mycobot + Camera_flange</td></tr><tr><td>6</td><td>SO-ARM101</td><td>단일 hinge</td><td>(push 100%)</td><td>LeRobot 표준, VLA 주인공</td></tr></tbody></table>
+<hr>
+<h2>8. 7편 회고</h2>
+<ul><li><strong>재현성을 전제로.</strong> B-0의 bit-exact 0mm가 라인업 전체의 신뢰를 떠받친다.</li><li><strong>차이는 코드가 아니라 데이터로.</strong> <code>RobotConfig</code>(SO)에 로봇별 순서·이름을 박으니 새 로봇은 SO만 채우면 됐다.</li><li><strong>자동화가 곧 확장성.</strong> URDF→MJCF 변환(MjSpec, DAE→OBJ, mimic, scale 감지)을 자동화하자 로봇 추가 비용이 급감했다.</li><li><strong>포맷의 함정.</strong> binary vs ASCII STL, mm vs m, group="3" visual/collision 분리 — 디테일이 시간을 잡아먹는다.</li><li><strong><code>mj_resetData</code>.</strong> multi-trial 검증의 필수. 46%→80%.</li></ul>
+<p>여기까지가 순탄한 라인업이었다. 그러나 myCobot의 <strong>4-bar 그리퍼</strong> 하나가, 이 프로젝트에서 가장 길고 깊은 삽질의 늪으로 우리를 끌고 들어간다. <strong>8편</strong>은 그 대장정 — 평행 그리퍼를 닫으려는 한 가지 목표를 두고, 6주에 걸쳐 십수 가지 방법을 시도한 기록이다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-08">8편 — myCobot 4-bar 그리퍼 closure 대장정</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-08" class="chapter">
+<h1>8편. myCobot 4-bar 그리퍼 closure 대장정</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: B-post 그리퍼 (2026-05-03 ~ 05-12), ADR-0011 한 줄 요약: "평행 그리퍼를 닫는다"는 가장 단순해 보이는 동작이, 이 프로젝트에서 가장 길고 깊은 늪이었다. 4-bar 링키지(closed-loop)를 시뮬레이터에서 어떻게 닫을 것인가 — 표준 시도부터 우회, 시각 보정, 그리고 "단순화가 정답"이라는 결론까지.</p></blockquote>
+<hr>
+<h2>1. 가장 단순해 보이는 동작, 가장 어려운 물리</h2>
+<p>집고 미는 건 됐다. 그런데 myCobot 280의 그리퍼가 제대로 안 닫혔다. "손가락 두 개를 모은다" — 이보다 단순한 동작이 있을까. 그런데 이게 6주를 잡아먹었다.</p>
+<p>이유는 myCobot 그리퍼가 <strong>4-bar 링키지(four-bar linkage)</strong> 라는 데 있다. 손가락이 단순 슬라이드가 아니라, 네 개의 링크가 닫힌 고리(closed loop)를 이뤄 평행을 유지하며 움직인다.</p>
+<hr>
+<h2>2. 왜 4-bar가 어려운가</h2>
+<p>로봇 모델(URDF/MJCF)은 본질적으로 <strong>트리(tree) 구조</strong> 를 선호한다. 부모→자식으로 내려가는 가지치기 구조다. 그런데 4-bar는 <strong>닫힌 고리</strong> 다 — 마지막 링크가 다시 첫 링크로 연결된다.</p>
+<pre><code>트리 구조 (URDF가 좋아함)        closed-loop (4-bar, 표현이 어려움)
+   base                              base
+   └ link1                          ┌ link1 ┐
+     └ link2                        │       │   ← 이 고리를 어떻게?
+       └ finger                     └ link2 ┘</code></pre>
+<p>이 고리를 표현하려면 <strong>constraint(구속)</strong> 가 필요하다. MuJoCo는 <code>equality</code>(connect/joint), URDF는 <code>mimic</code>이 그 역할인데, 둘 다 까다롭다. 닫힌 고리는 물리 솔버가 "이 두 점은 항상 붙어 있어야 한다"를 매 스텝 강제로 맞춰야 하고, 그 과정에서 발산(NaN)·진동·과도한 힘이 튀어나온다.</p>
+<hr>
+<h2>3. 1차 관문 — 진동(jitter)부터</h2>
+<p>closure를 논하기 전에, 그리퍼가 가만히 있어도 <strong>부르르 떨었다(jitter)</strong>. 원인은 URDF에서 온 가짜 관성이었다.</p>
+<blockquote><p>URDF가 주는 isotropic(등방성) inertia는 실제 메시 모양과 무관한 가짜 값이라, 솔버가 이를 받으면 진동한다. 해법은 <code>compiler inertiafromgeom="true"</code> <strong>+ inertial element 삭제</strong> 였다. 둘 중 하나만 해선 무효 — <code>inertiafromgeom</code>만 켜도 기존 inertial이 남아 있으면 덮어쓰지 못한다. <strong>inertial을 지워야</strong> mesh geom density로 축별 inertia가 자동 계산된다.</p></blockquote>
+<p>(Codex GPT-5.5와 함께 잡은 RC3 패턴이다. 이 "inertial 삭제" 교훈은 진동을 만나는 모든 로봇에 재사용됐다.)</p>
+<hr>
+<h2>4. 표준의 유혹 — Robotiq menagerie 패턴</h2>
+<p>진동을 잡고, "정석"으로 갔다. MuJoCo 공식 menagerie의 Robotiq 2F-85가 4-bar를 어떻게 닫는지 그대로 차용했다.</p>
+<pre><code class="language-xml">&lt;!-- equality로 4-bar 고리를 닫는 표준 패턴 --&gt;
+&lt;connect ... /&gt;              &lt;!-- 2건: body+anchor로 두 점을 연결 --&gt;
+&lt;joint polycoef="-1 1 -1 -1 -1" /&gt;  &lt;!-- driver→follower 관절 연동 --&gt;</code></pre>
+<p>함정과 결론:</p>
+<ul><li><strong><code>MjConnect</code>는 site를 지원하지 않는다.</strong> body1/body2/<strong>anchor</strong> 로만 연결해야 한다(site로 쓰면 무시). anchor 좌표는 XML FK로 직접 측정해야 했다 (left1=(0.039,-0.0133,-0.012), 좌우 대칭).</li><li>polycoef는 <code>[-1, +1, -1, -1, -1]</code> 이 정답이었다.</li><li>그런데 결과가 <strong>66.7%(2/3)</strong> 에서 멈췄다. NY·PX는 닫히는데 한 방향(PXY)은 끝내 안 됐다.</li></ul>
+<blockquote><p>진단: 이건 <strong>엔진 한계가 아니라 mycobot <em>모델</em>의 단순화 한계</strong> 였다. 실제 Robotiq에는 <code>spring_link</code>·<code>coupler</code> 같은 보조 링크가 있어 고리가 안정적으로 닫힌다. myCobot의 단순화된 모델엔 그게 없어서, equality만으로는 평행 closure를 완벽히 못 만든다. <strong>66.7%가 이 모델의 천장(ceiling)</strong> 이었다.</p></blockquote>
+<hr>
+<h2>5. Plan B — 포기하고 우회하다 (GripperMimicProjector)</h2>
+<p>표준이 천장에 막히자, 발상을 바꿨다. <strong>물리 솔버에게 고리를 맡기지 말고, C#이 매 스텝 직접 관절각을 계산해 넣자.</strong></p>
+<pre><code class="language-csharp">// equality(connect/joint)를 XML에서 제거하고,
+// 매 물리 스텝마다 종속 관절을 직접 투영한다
+qpos[mimicJoint] = polycoef * qpos[driverJoint];
+qvel[mimicJoint] = 0;          // ★ 속도를 0으로 — NaN 발산 차단
+mj_forward(model, data);       // FK 다시 계산</code></pre>
+<p><code>GripperMimicProjector</code>(Codex Rank-4 패턴). 핵심은 <strong><code>qvel=0</code></strong> 이다. 위치만 강제하고 속도를 0으로 죽이지 않으면 솔버가 누적 속도로 발산한다. <code>ExecutionOrder=1000</code>(또는 1100)으로 솔버 이후에 돌게 해야 했다.</p>
+<p>결과: equality 제거 + Projector 재attach로 <strong>Reach 20/20 PASS</strong> 안착. 진동도, 발산도 없이 그리퍼가 동작했다. 다만 "물리적으로 닫는" 게 아니라 "닫힌 것처럼 관절을 세팅"하는 것이라, 시각적 잔결함이 남았다.</p>
+<hr>
+<h2>6. 시각 보정 — AimConstraint cosmetic</h2>
+<p>Plan B의 시각 잔결함(손가락이 살짝 어긋나 보임)을 Unity 쪽에서 보정했다. 물리는 그대로 두고, <strong>렌더링만</strong> 맞추는 cosmetic 접근이다.</p>
+<ul><li>Unity <strong>Animation Rigging</strong>의 <code>AimConstraint</code>로 손가락 visual을 정렬.</li><li>별도 layer로 격리해 물리(Reach 100%)에 영향 0.</li><li><code>MyCobotGripperAimSetup.cs</code> + 메뉴 "Apply Gripper Aim Cosmetic" (marker 4 + AimConstraint 2).</li></ul>
+<blockquote><p>흥미로운 발견: AimConstraint이 단순 시각 보정을 넘어 <strong>mucujo state에 간접 영향</strong>을 줘서, 나중에 <a href="#ch-09">9편</a>의 push 성공률에도 영향을 미친다. "rendering만 고쳤는데 physics 결과가 바뀌는" 미묘한 경계가 여기 있었다.</p></blockquote>
+<hr>
+<h2>7. 다른 트랙 — PhysX로도 확인하다</h2>
+<p>"MuJoCo만의 문제인가, 아니면 본질인가"를 가리려고, 아예 <strong>PhysX(Unity ArticulationBody)</strong> 로도 같은 그리퍼를 만들어봤다.</p>
+<p>결론은 <strong>둘 다 본질 한계</strong> 였다.</p>
+<blockquote><p>URDF 트리 구조는 closed-loop(4-bar)를 표현할 수 없다. PhysX에서도 6개 관절을 fixed→revolute(driver + 5 mimic)로 만들어 각 관절각은 정확히 제어됐지만, finger 거리는 close=open=0.08m로 <strong>closure가 안 됐다.</strong> 엔진이 아니라 <em>closed-loop를 트리로 표현하려는 시도</em> 자체의 한계였다.</p></blockquote>
+<p>그런데 PhysX 트랙에서 우회로를 하나 찾았다 — <strong>4-bar mesh는 fixed로 모양만 보존하고, 실제 움직임은 finger를 prismatic으로 단순화.</strong> <code>mycobot_280_physx_4bar_visual.urdf</code>로 open 0.078m → close 0.0346m, <strong>약 -43mm</strong> 가 실제로 줄었다. (함정: ArticulationDrive struct가 매 FixedUpdate 리셋되므로 stiffness/damping/forceLimit를 매 스텝 다시 set해야 했다.)</p>
+<p>이 우회로가 결정적 힌트였다.</p>
+<hr>
+<h2>8. 현 정답 — simplified_finger</h2>
+<p>PhysX에서 찾은 패턴("모양은 보존, 움직임만 단순화")을 다시 <strong>MuJoCo로 역이식</strong>했다. 이게 현재의 정답이다.</p>
+<pre><code>mycobot_simplified_finger.xml
+├─ 4-bar 링크들: fixed로 고정 → 모양(visual) 그대로 보존
+└─ left1 / right1 손가락만: prismatic(슬라이드) → gripper_base에 직접 연결</code></pre>
+<ul><li>closed-loop를 <strong>포기</strong>하고, 평행 운동을 단순 슬라이드로 근사.</li><li>4-bar의 <em>외형</em> 은 그대로 유지하므로 보기엔 진짜 4-bar 그리퍼다.</li><li>결과(Unity Plugin 실환경): Open 78mm → Close <strong>37.83mm</strong> → Open 78.03mm <strong>toggle PASS</strong>. 약 <strong>-40.17mm</strong>.</li><li>검증의 일관성: Python −38.38mm, PhysX −43mm, Unity −40.17mm — 세 경로가 일치.</li></ul>
+<blockquote><p>사용자의 의도를 정확히 표현한 한 줄: <strong>"모양은 그대로, 움직임만 단순화."</strong> 처음엔 mesh 자체를 box로 바꾸는 단순화를 시도했다가 "그건 의도와 다르다"고 거부당했다. 외형(4-bar mesh)은 살리고 운동학만 슬라이드로 바꾸는 게 정답이었다.</p></blockquote>
+<p>이후 한 body에 X(close) + Z slide를 <strong>composite</strong>로 얹어 좌우 손가락의 평행성을 더 살리고, Look At Constraint로 시각을 마무리하는 변형(<code>GripperOpenCloseSetup.cs</code>)까지 갔다.</p>
+<hr>
+<h2>9. 8편 회고 — 본질을 못 이기면 우회하라</h2>
+<ul><li><strong>단순한 동작이 단순한 물리는 아니다.</strong> 4-bar closure는 closed-loop라 트리 기반 모델과 상극.</li><li><strong>진동은 가짜 inertia.</strong> <code>inertiafromgeom="true"</code> + <strong>inertial 삭제</strong>(둘 다 필요).</li><li><strong>표준에도 천장이 있다.</strong> Robotiq 패턴은 spring_link/coupler가 없는 단순화 모델에선 66.7%가 한계.</li><li><strong>솔버가 못 하면 코드가 한다.</strong> GripperMimicProjector(qpos 투영 + <code>qvel=0</code>).</li><li><strong>본질 한계는 우회로.</strong> "모양 보존 + 움직임 단순화"가 −40mm closure를 만들었다. 세 엔진(Python/PhysX/MuJoCo)이 같은 수치로 수렴한 게 정답의 증거.</li></ul>
+<p>이 그리퍼 대장정과 나란히, <strong>밀기(push)</strong> 도 별도의 긴 트랙으로 굴러가고 있었다. <strong>9편</strong>은 그 이야기다 — Phase A에서 Panda push가 95%였는데, 정작 myCobot push는 0%에서 시작해 25 → 50 → 75 → 100%까지 기어오르고, 환경이 바뀌자 다시 67%로 내려앉는다. 그리고 SO-ARM101이 Unity에서 lateral push <strong>100%</strong> 를 찍으며 희망을 보여준다.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-09">9편 — mycobot push 67~100% 여정</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-09" class="chapter">
+<h1>9편. mycobot push 67~100% 여정</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: B-post push (2026-05-05 ~ 06-01) 한 줄 요약: Phase A에서 Panda push는 95%였다. 그런데 myCobot push는 0%에서 시작해 25 → 50 → 75 → 100%까지 기어올랐다가, 환경이 바뀌자 67%로 내려앉는다. 같은 엔진, 같은 태스크인데 왜 이렇게 달랐나. 그리고 SO-ARM101이 보여준 lateral 100%.</p></blockquote>
+<hr>
+<h2>1. 95%였는데, 왜 다시 0%인가</h2>
+<p><a href="#ch-06">6편</a>에서 Panda push는 95%였다. MuJoCo의 contact solver가 제대로 작동한다는 증명이었다. 그런데 같은 엔진에서 myCobot push는 <strong>0%에 가까웠다.</strong></p>
+<p>차이는 로봇에 있었다. myCobot은 작고, 그리퍼가 <a href="#ch-08">8편</a>의 4-bar라 접촉 지오메트리가 까다로웠다. push는 "어떤 점이 어떤 높이에서 물체에 닿는가"가 전부인데, myCobot은 그 점을 잡기가 어려웠다. 이 편은 그 점을 찾아 성공률을 한 계단씩 올린 기록이다.</p>
+<hr>
+<h2>2. 첫 성공 — 25% (v11)</h2>
+<p>수십 번의 0% 끝에 첫 lateral 성공이 나왔다(1/4 = 25%). 두 가지가 결정적이었다.</p>
+<ul><li><strong><code>gripper_tip</code> site</strong> 를 접촉점으로 사용 (그리퍼의 정확한 끝).</li><li><strong><code>ORIENTATION_COST = 0</code></strong> — IK가 자세(방향)를 맞추느라 위치를 희생하지 않도록, 방향 비용을 꺼서 위치에 집중.</li></ul>
+<p>25%는 낮지만, "0이 아닌 1"의 의미는 컸다. 원리적으로 가능하다는 뜻이었다.</p>
+<hr>
+<h2>3. 계단 오르기 — 25 → 50 → 75 → 100</h2>
+<p>여기서부터는 한 변수씩 바꿔 성공률을 계단처럼 올렸다.</p>
+<table><thead><tr><th>버전</th><th>성공률</th><th>결정적 변경</th></tr></thead><tbody><tr><td>v11</td><td>25%</td><td><code>gripper_tip</code> site + ORIENTATION_COST=0</td></tr><tr><td>v12-A2</td><td><strong>50%</strong></td><td><code>fingerHomeQpos[0]</code> 0.15 → <strong>−0.7</strong> + 씬 reload 결정적 (PY 7.15→1.92cm)</td></tr><tr><td>v12-A5</td><td><strong>75%</strong></td><td>Plugin XML을 <code>DebugFileName</code>으로 export → solver가 <code>plugin_generated.xml</code> 사용</td></tr><tr><td>v12-A7</td><td><strong>100%</strong></td><td><code>DebugFileName</code> set + Play로 <strong>fresh export</strong> → capsule physics 정상</td></tr></tbody></table>
+<h3>v12-A5의 깨달음 — Plugin은 .xml을 직접 안 쓴다</h3>
+<p>75%로 올린 v12-A5에서 중요한 사실을 발견했다. MuJoCo Unity Plugin은 우리가 만든 <code>.xml</code>을 직접 로드하지 않는다. <strong>GameObject 계층을 읽어 새 MJCF를 <em>생성</strong></em> 한다(<code>MjScene.GenerateSceneMjcf()</code>).</p>
+<blockquote><p>즉 우리가 손으로 고친 XML이 무시되고 있었다. 해결은 <code>DebugFileName</code>을 설정해 <strong>Plugin이 실제로 생성한 MJCF(<code>plugin_generated.xml</code>)를 export</strong>하게 하고, push solver가 <em>그 파일</em> 을 읽게 한 것. "내가 보는 XML"과 "엔진이 보는 XML"이 달랐던 것이다.</p></blockquote>
+<h3>v12-A7의 본질 fix — fresh export</h3>
+<p>100%(3/3)를 만든 v12-A7의 진짜 원인은 의외였다.</p>
+<blockquote><p><strong>새로 import할 때 <code>DebugFileName</code>이 빈 값이면 XML export가 skip된다.</strong> 그래서 capsule(손가락 충돌체)·exclude(자기충돌 제외) 설정이 반영 안 된 낡은 XML로 돌고 있었다. <code>DebugFileName</code>을 set하고 Play를 눌러 <strong>fresh export</strong> 하자, capsule + exclude가 제대로 들어가 finger contact가 2~5배 강해졌다. → <strong>새 mycobot을 import할 때마다 <code>DebugFileName</code> set은 필수.</strong></p></blockquote>
+<p>NY 0.75 / PX 0.97 / PXY 2.16cm로 3/3 = <strong>100%</strong>. (<code>BACK_OFFSET</code>도 0.08→0.12로 키워 그리퍼가 큐브 뒤로 충분히 돌아가게 했다.)</p>
+<hr>
+<h2>4. 환경이 바뀌면 천장이 내려온다 — v12-A14</h2>
+<p>100%를 찍었지만, 작업 환경이 바뀌자(씬·파라미터 변동) 같은 100%가 재현되지 않았다. v12-A14에서는 <strong>2/3 = 66.7%</strong> 에 머물렀다 — NY·PX는 통과, PXY만 실패.</p>
+<p>원인은 <a href="#ch-08">8편</a>과 같은 뿌리였다.</p>
+<blockquote><p>push의 PXY 실패도 결국 <strong>mycobot 4-bar 모델의 단순화 한계</strong>(spring_link/coupler 없음)와 맞닿아 있었다. Codex + Robotiq menagerie 표준(connect 2 + joint polycoef <code>[-1,+1,-1,-1,-1]</code>)을 적용해도 PXY(5.39cm)는 안 됐다. <strong>66.7%가 mycobot의 ceiling</strong> 이라는 게 push에서도 재확인됐다.</p></blockquote>
+<p>GripperMimicProjector로 6차례 더 시도했지만(1~3차 33% / 4~6차는 큐브가 발사돼 0%), 결론은 같았다. <strong>C# overwrite와 solver가 충돌</strong>하고, 외부에서 .xml을 고쳐도 reimport가 안 됐다. 66.7%가 정직한 천장이었다.</p>
+<hr>
+<h2>5. 시각이냐 push냐 — 우선순위의 문제</h2>
+<p>흥미로운 반전. 우선순위를 "push 성공률"에서 "시각 품질"로 바꾸자, <a href="#ch-08">8편</a>의 <strong>AimConstraint cosmetic</strong> 을 다시 켠 것만으로 push가 <strong>3/3 = 100%</strong> 가 됐다(PXY 5.39 → 2.96cm).</p>
+<blockquote><p>AimConstraint이 mucujo state에 간접 영향을 줘서, "시각 보정"이 push 결과까지 끌어올린 것. Editor cosmetic이 C# overwrite보다 오히려 안정적이었다 — 솔버와 싸우지 않으니까.</p></blockquote>
+<p>다만 5가지 옵션을 비교한 최종(옵션 5: Projector OFF + AimConstraint 활성 + AimSync gain=1.0)에서는 NY 0.45 / PX 2.61은 OK, PXY 5.31은 fail로 <strong>2/3 = 67%</strong> 였다. fingerContacts는 4~9배로 강해졌지만, PXY는 모든 옵션에서 실패 — 환경이 바뀐 뒤로는 100% baseline 자체가 재현 불가였다. 여기서 <strong>B-post mycobot push는 67%를 천장으로 종료</strong>했다.</p>
+<hr>
+<h2>6. 다른 로봇은 쉬웠다 — SO-ARM101 Unity lateral 100%</h2>
+<p>myCobot에서 고생한 게 무색하게, <a href="#ch-07">7편</a>의 6번째 로봇 <strong>SO-ARM101</strong> 은 Unity에서 lateral push <strong>20/20 = 100%</strong>(within 3cm, err 1.79~2.68cm)를 찍었다. Panda(80~95%)도 능가했다.</p>
+<p>결정타 3가지:</p>
+<ol><li><strong>eeZ threshold 0.02 → 0.01</strong> (접촉 높이 판정을 더 엄격하게)</li><li><strong>finger body에 <code>gripper</code> 추가</strong> (접촉 지오메트리 보강)</li><li><strong>solver 우회 제거</strong> (편법을 빼고 정직한 contact로)</li></ol>
+<p>그리고 환경 발견 하나:</p>
+<blockquote><p><strong><code>MjGlobalSettings</code>의 <code>Flag.Override=1</code></strong> 이 contact 설정을 강제로 덮어쓰고 있었다. <code>set_property GlobalOptions.Flag.Override 0</code> 으로 끄자 정상화. 또 Unity의 contact는 headless보다 근본적으로 강해서(over-push 경향), target_xyz를 <strong>Unity 실측에 정렬</strong>하는 우회가 필요했다. 그래서 같은 태스크라도 headless 0/20인데 Unity 실측은 100%인 역전이 나왔다.</p></blockquote>
+<p>"적절한 거리"도 핵심이었다 — cube를 <strong>0.22~0.26m</strong>에 두면 lateral이 100%. 단 정면(PX)은 큐브가 그리퍼 뒤로 가는 구조라 lateral만 100%였다.</p>
+<hr>
+<h2>7. 9편 회고 — 같은 엔진, 다른 로봇</h2>
+<ul><li><strong>push는 접촉점과 높이가 전부.</strong> <code>gripper_tip</code> site, eeZ threshold, EE z = 큐브 중심(<a href="#ch-06">6편</a>).</li><li><strong>"내 XML"과 "엔진 XML"은 다르다.</strong> Plugin은 GameObject로 MJCF를 생성한다. <code>DebugFileName</code>으로 fresh export해야 실제 설정이 반영된다.</li><li><strong>모델 단순화가 천장을 만든다.</strong> myCobot 4-bar는 67%가 ceiling. 같은 한계가 그리퍼(<a href="#ch-08">8편</a>)와 push에 모두 나타났다.</li><li><strong>시각 보정이 물리를 돕기도 한다.</strong> AimConstraint이 솔버와 안 싸우면서 push까지 끌어올렸다.</li><li><strong>Unity ≠ headless.</strong> <code>Flag.Override=0</code>, contact가 더 강함. 환경마다 baseline을 다시 잡아야 한다.</li><li><strong>로봇을 잘 고르면 쉽다.</strong> SO-ARM101은 단순 hinge 그리퍼라 lateral 100%. 다음 단계(VLA)의 주인공이 된 이유다.</li></ul>
+<p>myCobot push는 67%에서 멈췄지만, SO-ARM101이 100%를 보여주며 <strong>"데이터를 만들 수 있는 로봇"</strong> 이 확보됐다. 이제 마지막 질문이 남는다 — <em>이 데이터로 진짜 VLA를 학습시킬 수 있는가.</em> <strong>10편</strong>은 시리즈의 현재이자 미래다: MuJoCo를 VLA 데이터의 단일 정본으로 확정하고(ADR-0012), LeRobot v3.0으로 PoC를 만들고, 4개의 Gate(G1~G4)로 스케일을 향해 나아가는 이야기.</p>
+<hr>
+<p><em>다음 편: <a href="#ch-10">10편 — VLA 데이터 생성: 4-Gate와 LeRobot v3.0</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-10" class="chapter">
+<h1>10편. VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: VLA (ADR-0012 / ADR-0013, 2026-06-02 ~ ) 한 줄 요약: 데이터를 만들 수 있는 로봇이 생겼다. 이제 그 데이터로 진짜 VLA를 향한다. 두 물리 스택의 "이중 진실" 문제를 정리하고(ADR-0012), LeRobot v3.0으로 PoC를 실증하고(G1), 4개의 Gate로 스케일을 향해 나아가는 — 시리즈의 현재이자 미래.</p></blockquote>
+<hr>
+<h2>1. 처음의 목표로 돌아오다</h2>
+<p><a href="#ch-01">1편</a>의 출발점은 "로봇 AI 학습 데이터를 싸게 대량 생산한다"였다. 9편을 지나오며 우리는 그걸 만들 <strong>엔진(MuJoCo)</strong> 과 <strong>로봇(SO-ARM101)</strong> 을 확보했다. 이제 마지막 질문이다 — <em>이 데이터로 실제 VLA를 학습시킬 수 있는가.</em></p>
+<p><strong>VLA(Vision-Language-Action)</strong> 는 이미지와 자연어 지시를 받아 로봇 행동을 출력하는 모델이다. <a href="#ch-05">5편</a>에서 심은 복선이 여기서 회수된다 — <strong>Gemini Robotics SDK가 MuJoCo를 1st-party로 지원</strong>한다. 우리가 MuJoCo로 데이터를 만들면, 그 데이터를 먹는 쪽과 엔진이 같아진다. "Gemini 두뇌 + MuJoCo 정본 몸"이라는 그림이다.</p>
+<hr>
+<h2>2. 두 진실의 정리 — ADR-0012</h2>
+<p>Phase A/B를 지나며 프로젝트엔 <strong>두 개의 물리 스택</strong>이 공존하게 됐다.</p>
+<table><thead><tr><th></th><th>구 스택</th><th>신 스택</th></tr></thead><tbody><tr><td>물리</td><td>RCAB + ECS + Havok</td><td>MuJoCo Plugin + Unity</td></tr><tr><td>데이터 입력</td><td><code>frame_NNNN.json</code> (exporter v2.0)</td><td>MuJoCo native qpos</td></tr><tr><td>상태</td><td>push 동작 불능</td><td>Gate 전부 통과</td></tr></tbody></table>
+<p>VLA 진입 시점에 이게 <strong>이중 진실 소스(dual source of truth)</strong> 문제를 일으켰다. <code>Assets/CLAUDE.md</code>(2026-04-17 동결)는 RCAB 중심인데, 메모리·ADR은 MuJoCo 중심이다. 두 진실이 충돌하는 채로 데이터 파이프라인을 만들면 포맷 불일치와 혼선이 불가피했다.</p>
+<p>2026-06-02, 분리토론과 팀토론을 거쳐 결정했다(ADR-0012).</p>
+<blockquote><p><strong>Decision 1</strong>: VLA 데이터 생산·평가의 <strong>단일 진실 소스 = MuJoCo</strong>.</p>
+<ul><li>observation = MuJoCo native frame의 qpos (관절각 시퀀스)</li><li>action = qpos delta 또는 절대값 (<code>qpos7_seq_flat</code>)</li><li>좌표 = <strong>mucujo native</strong> (Unity↔MuJoCo swap 없이 MuJoCo 기준)</li><li>포맷 = lerobot 공식 <code>LeRobotDataset</code> API로 v3.0 직접 생성</li><li>features 계약 = <code>docs/vla_poc_schema.md</code> 단일 정본</li></ul>
+<p><strong>Decision 2</strong>: RCAB + ECS + Havok = <strong>legacy 격리</strong>. 삭제하지 않고 보존하되, 신규 VLA 경로에서 제외.</p></blockquote>
+<p><a href="#ch-02">2편</a>에서 만든 <code>frame_NNNN.json</code> exporter(v2.0)가 여기서 공식적으로 은퇴한다. 과거의 설계가 한 바퀴 돌아 legacy가 되는 순간이다.</p>
+<hr>
+<h2>3. G1 PoC — 말이 아니라 코드로</h2>
+<p>ADR의 결정을 코드로 증명했다. 이게 G1(첫 Gate)이다.</p>
+<pre><code>Scripts/vla_poc/build_lerobot_poc.py
+└─ SO-ARM101 push 에피소드에서 MuJoCo native frame의 qpos를 직접 읽어
+   lerobot 공식 LeRobotDataset API로 v3.0 dataset 생성</code></pre>
+<ul><li><strong>결과: SMOKE_OK</strong> — HDF5 + LeRobot v3.0 + RLDS <strong>3형식 메타 6/6 일치</strong>.</li><li><strong>핵심 발견</strong>: RCAB 데이터 경로(<code>frame_NNNN.json</code>, exporter v2.0)는 <strong>전혀 사용되지 않았다.</strong> MuJoCo native 경로만으로 v3.0 dataset이 완전히 생성됐다. → "이중 파이프라인 불필요, 격리 정당"이 입증됐다.</li></ul>
+<p>여기엔 작은 결정이 하나 더 있었다. PoC를 "기존 exporter를 개조"하는 게 아니라 <strong>lerobot 공식 API를 직접 호출</strong>하는 방식으로 갔다(lerobot 0.5.1 = v3.0 실측, <code>Python/.venv-lerobot</code>). 자체 exporter를 한 겹 더 쌓는 대신 업스트림 표준에 직접 올라타, 버전 추종·호환성·커뮤니티 표준을 공짜로 얻었다.</p>
+<hr>
+<h2>4. 4-Gate — 스케일을 향한 사다리</h2>
+<p>VLA 전체를 한 번에 가지 않는다. <a href="#ch-06">6편</a>의 Phase A처럼, Gate를 하나씩 통과한다.</p>
+<pre><code>G1  PoC          MuJoCo native qpos → LeRobot v3.0 생성        ✅ SMOKE_OK
+G2  round-trip   qpos로 ACT 학습 → 추론 → MuJoCo 실행 복귀      ⏳
+G3  이중성 ADR    좌표/feature 정의 엄밀화, action space 확정    ⏳
+G4  스케일        에피소드 대량 생성 → 학습 데이터 납품          ⏳</code></pre>
+<ul><li><strong>G2(round-trip)</strong> 가 다음 관문이다. MuJoCo native qpos로 ACT(모방학습 정책)를 학습시키고, 추론 결과를 다시 MuJoCo에서 실행해 "데이터 → 모델 → 행동"의 고리가 닫히는지 본다. 여기서 가장 큰 리스크는 <strong>좌표계 혼동</strong> — 그래서 <code>docs/vla_poc_schema.md</code>의 feature 정의를 엄밀화하는 게 필수다.</li><li><strong>G3 → G4</strong> 로 가며 이중성을 정리하고, 마침내 대량 생성으로 스케일한다.</li></ul>
+<hr>
+<h2>5. 좌표 원칙 — swap하지 말 것</h2>
+<p>2기 내내 우리를 괴롭힌 건 <strong>Unity ↔ MuJoCo 좌표 변환</strong>이었다(Unity는 Y-up 좌상, MuJoCo는 Z-up 우상). <a href="#ch-07">블로그 곳곳</a>의 함정 절반이 이 swap에서 나왔다.</p>
+<p>ADR-0012의 답은 단호하다 — <strong>VLA 데이터는 mucujo native 좌표로. swap하지 않는다.</strong> Unity를 경유하는 순간 변환 오차와 부호 실수가 끼어든다. 데이터의 기준을 MuJoCo <code>mjData.xpos</code>(Z-up) 하나로 고정했다.</p>
+<h3>그리고 최신 결정 — ADR-0013 (2026-06-06)</h3>
+<p>이 원칙이 가장 최근에 또 한 번 시험받았다. Gemini Robotics-ER 데모(이미지+자연어 → 물체 조작)를 설계하며 "화면 2D 클릭 점을 3D 좌표로 어떻게 바꾸나"가 문제가 됐다. 첫 결론은 Unity <code>Physics.Raycast</code> 였는데 — 틀렸다.</p>
+<blockquote><p><strong>MuJoCo geom은 Unity <code>Physics.Raycast</code>로 못 맞춘다.</strong> MuJoCo는 자체 충돌 세계를 가지며 Unity PhysX와 별개다. 두 충돌계는 공존하지 않는다. 정답은 <strong><code>mj_ray</code>(MuJoCo native ray)</strong> 를 직접 호출하는 것. 카메라 ray를 MuJoCo native 공간(Z-up)에서 정의하고 <code>mj_ray</code>로 쏘면 <strong>좌표 변환 손실 0</strong>이다(ADR-0012 native 원칙 준수).</p></blockquote>
+<p>여기서도 안전장치는 테스트였다 — <code>SwizzleUtil</code>(좌표 변환)을 <strong>단위테스트로 잠근다.</strong> 이중 swizzle/부호 오류는 "약간 어긋남"으로 늦게 발견돼 VLA 데이터를 대량 생성한 뒤에야 드러나는 게 최악의 시나리오라서.</p>
+<hr>
+<h2>6. 10편 회고 — 그리고 시리즈를 닫으며</h2>
+<p>이 편의 교훈:</p>
+<ul><li><strong>진실은 하나로.</strong> 두 스택이 공존하면 진실 소스를 명시적으로 하나로 정하라(MuJoCo). 나머지는 보존하되 격리.</li><li><strong>표준에 직접 올라타라.</strong> 자체 exporter를 쌓지 말고 공식 <code>LeRobotDataset</code> API로. 업스트림이 유지보수를 대신해준다.</li><li><strong>Gate로 스케일하라.</strong> PoC → round-trip → 정의 → 스케일. 한 번에 큰 걸 만들지 않는다.</li><li><strong>좌표는 native 하나로 고정, 테스트로 잠근다.</strong> swap은 오차와 부호 실수의 근원이다.</li></ul>
+<hr>
+<h3>두 시대를 지나며</h3>
+<p>이 시리즈는 같은 목표를 <strong>두 번</strong> 구현한 기록이었다.</p>
+<ul><li><strong>1기(ECS/RCAB)</strong> 는 화려했다 — 21종 로봇, 1,001 에피소드, 브라우저 데모. 하지만 "이름만 RCAB인 PD+FK"와 단방향 인터페이스가 Push 앞에서 무너졌다(<a href="#ch-05">5편</a>).</li><li><strong>2기(MuJoCo)</strong> 는 정직했다 — Push 95%를 편법 없이 만들고(<a href="#ch-06">6편</a>), 재현성을 bit-exact로 박고(<a href="#ch-07">7편</a>), VLA 표준에 정렬했다.</li></ul>
+<p>가장 값진 건 <strong>"잘 되는 1기를 멈춘 결정"</strong> 이었다. 매몰비용을 버리고 더 정확한 토대로 갈아탄 그 한 번이, VLA로 가는 길을 열었다.</p>
+<p>되돌아보면 반복된 교훈은 몇 줄로 줄어든다.</p>
+<blockquote><ul><li>이름을 정직하게 붙여라. 잘못된 명명은 능력에 대한 착시를 만든다.</li><li>튜닝 한계와 구조 한계를 구분하라. 구조 문제는 구조로만 풀린다.</li><li>본질을 못 이기면 우회하라 — 단, "모양은 보존하고 움직임만 단순화"처럼 의도를 지키며.</li><li>재현성과 좌표는 타협하지 말고, 테스트로 잠가라.</li><li>측정이 아키텍처를 결정한다. 로그가 아니라 시각 증거로 판정하라.</li></ul></blockquote>
+<p>VLA는 아직 G2를 향하는 중이다. 이 시리즈도 거기서부터는 <em>진행형</em> 이다. 다음 기록은 round-trip이 닫히는 날, 다시 이어 쓰겠다.</p>
+<hr>
+<p><em>시리즈 목차로 돌아가기: <a href="#top">README</a></em></p>
+</section>
+<hr class="chsep">
+<section id="ch-11" class="chapter">
+<h1>11편. 휴머노이드를 세우다 — G1 선택부터 파지까지, 그리고 걷어낸 두 개의 거짓말</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 로코매니퓰레이션 (작업 #39~#68, 2026-07-20 ~ 07-28) 한 줄 요약: 팔 로봇 6대를 세운 파이프라인에 <strong>다리 달린 로봇</strong>을 올렸다. 걷기는 학습 0으로 통과했지만 파지는 벽에 부딪혔고, 결국 시뮬레이터가 "되는 것처럼" 보이게 만들던 두 가지를 찾아 제거했다. 손가락이 정격의 <strong>125배</strong> 토크를 쓰고 있었고, 로봇은 테이블에서 <strong>114mm 어긋난 자리</strong>에 서서 그 간극을 테이블을 끌어당겨 메우고 있었다. 둘 다 걷어냈더니 성능이 <strong>오히려 올라갔다</strong>.</p></blockquote>
+<hr>
+<h2>1. 왜 휴머노이드였나</h2>
+<p><a href="#ch-07">7편</a>까지 로봇 6종을 세웠지만 전부 <strong>고정 베이스 팔</strong>이었다. 바닥에 볼트로 박힌 팔은 아무리 늘려도 "제자리에서 손을 뻗는" 문제만 푼다. Physical AI 데이터로서의 다양성에 한계가 있었다.</p>
+<p>다리 달린 로봇은 질적으로 다른 문제를 준다. <strong>베이스가 자유롭게 움직이고, 지지면이 유한하며, 팔을 뻗으면 몸 전체의 균형이 흔들린다.</strong> 데이터 생산 관점에서 이건 새 축이었다.</p>
+<h3>후보 조사 — 파이프라인이 먹을 수 있는가</h3>
+<p>2026-07-20, MuJoCo Menagerie와 공개 저장소를 훑었다. 기준은 <strong>우리 파이프라인이 그대로 삼킬 수 있는가</strong>였다. 앞선 편들에서 데인 제약이 그대로 필터가 됐다.</p>
+<table><thead><tr><th>후보</th><th>라이선스</th><th>DOF</th><th>판정</th></tr></thead><tbody><tr><td><strong>Unitree G1</strong></td><td>BSD-3</td><td>29</td><td><strong>본선 1순위</strong> — 공식 URDF+MJCF 이중 제공, variants 16종</td></tr><tr><td>Unitree H1</td><td>BSD-3</td><td>19</td><td>최저위험(DOF 최소급)</td></tr><tr><td>Booster T1 / Fourier N1 / Robotis OP3</td><td>Apache-2.0</td><td>20~23</td><td>대안</td></tr><tr><td>Berkeley Humanoid</td><td>BSD-3</td><td>12</td><td>다리만</td></tr><tr><td>~~Cassie~~</td><td>—</td><td>—</td><td><strong>회피</strong> — OBJ 메시 + <code>equality connect</code> 4개</td></tr><tr><td>~~ToddlerBot~~</td><td>—</td><td>—</td><td><strong>회피</strong> — <code>equality</code> 13개</td></tr><tr><td>~~Agility Digit~~</td><td>—</td><td>—</td><td><strong>회피</strong> — 비공개 + closed-loop</td></tr></tbody></table>
+<p>회피 사유가 전부 <strong><code>equality</code> 제약</strong>인 게 눈에 띈다. <a href="#ch-08">8편</a>에서 myCobot 4-bar 그리퍼로 한 달을 태운 경험이 그대로 반영됐다. 닫힌 루프는 Unity Plugin에서 답이 없다는 걸 이미 알고 있었다.</p>
+<h3>최대 미지수는 DOF가 아니라 <code>freejoint</code> 였다</h3>
+<p>조사에서 나온 결론은 명확했다.</p>
+<blockquote><p><strong>기존 6대는 전부 fixed-base 팔이다. floating base 검증 실적이 0건이다.</strong></p></blockquote>
+<p>G1을 포함한 다리 후보 전체가 <code>&lt;freejoint name="floating_base_joint"/&gt;</code> 구조인데, 우리 파이프라인은 그걸 한 번도 돌려본 적이 없었다. 공식 상반신 전용 변형도 없었다.</p>
+<p>그래서 권고는 <strong>"pelvis를 고정한 채로 시작하라"</strong>였다. 리스크를 한 번에 하나씩만 받겠다는 뜻이다.</p>
+<hr>
+<h2>2. G1 세팅 — 임포트에서 만난 세 가지 함정</h2>
+<p>권고대로 <code>g1_fixed.xml</code>을 만들었다. pelvis의 <code>freejoint</code>를 제거하고(<code>nq = nv = nu = 29</code>), keyframe qpos를 36→29로 정합시키고, 오른손목에 EE site를 추가했다. 헤드리스에서 1000스텝 안정(NaN 0, drift 0.003 rad)을 확인하고 Unity로 넘겼다.</p>
+<p>그다음 임포트에서 세 번 막혔다. 전부 <strong>Plugin 쪽 사정</strong>이었다.</p>
+<p><strong>하나 — 확장자 대소문자.</strong> <code>MjImporterWithAssets.cs</code>가 <code>".stl"</code>만 허용하고 <code>".STL"</code>을 거부했다. Menagerie 자산은 대문자였다. Windows 파일시스템은 대소문자를 무시하니 <strong>XML의 mesh 참조만 소문자로 치환</strong>하면 됐다(파일명 rename 불필요).</p>
+<p><strong>둘 — binary STL이 ASCII로 오판됐다.</strong> STL 판별은 보통 헤더가 <code>"solid "</code>로 시작하는지로 하는데, Menagerie G1의 binary STL <strong>27개</strong>가 하필 그 문자열로 시작했다. Plugin은 binary만 지원하므로 전부 튕겼다. 80바이트 헤더의 앞 5바이트를 <code>"BSTL_"</code>로 패치했다 — 헤더는 주석 영역이라 지오메트리는 그대로다.</p>
+<p><strong>셋 — <code>MjGlobalSettings</code> 중복.</strong> importer가 XML <code>&lt;option&gt;</code>을 보고 <code>MjGlobalSettings</code>를 자동 생성하는데, 씬에 미리 만들어 뒀더니 <em>"At most one MjGlobalSettings"</em> 예외가 났다. <strong>수동 생성을 하지 말고</strong> importer가 만든 것에 설정을 넣어야 했다.</p>
+<p>세 함정을 넘기고 나니 나머지는 순조로웠다. <strong>Reach 20/20 = 100%, 평균 오차 0.076cm</strong>, 2회 재현 동일. <code>ReachVerifier.cs</code>는 <strong>코드 한 줄 안 고치고 <code>G1Config</code> 교체만으로 재사용</strong>됐다 — 6대를 세우며 다듬은 범용화가 7번째에서 값을 했다.</p>
+<p>60Hz 스트리밍과 LeRobot v3.0 export까지 통과하면서 G1은 데이터 생산 라인에 정식으로 올랐다.</p>
+<hr>
+<h2>3. 걷기 — 학습 0으로 60초</h2>
+<p>이제 미뤄둔 <code>freejoint</code>를 마주할 차례였다.</p>
+<p>다행히 바퀴를 다시 만들 필요는 없었다. Unitree가 공개한 강화학습 저장소(<code>unitree_rl_gym</code>, BSD-3)에 <strong>사전학습 정책</strong>이 있었다. 우리가 할 일은 그 정책을 우리 환경에서 재생하는 것이었다.</p>
+<p>여기서 조사 단계의 예상이 하나 깨졌다.</p>
+<blockquote><p><strong>이 정책은 다리 12 DOF 전용이다.</strong> 예상했던 29 DOF가 아니다. 상체는 고정 링크로 취급된다.</p></blockquote>
+<p>즉 "휴머노이드 전신 제어 정책"이 아니라 <strong>보행 전용 하체 정책</strong>이었다. 이 사실은 나중에 로코매니퓰레이션을 설계할 때 결정적이 된다 — 걷기와 팔 동작은 애초에 <strong>다른 컨트롤러</strong>다.</p>
+<p>관절 순서를 대조해보니 actuator 12개가 <code>왼쪽 hip pitch/roll/yaw → knee → ankle pitch/roll → 오른쪽 동일</code> 순으로 <code>default_angles</code>와 정확히 일치했다. <strong>재정렬 불필요.</strong> 예상했던 매핑 지옥이 없었다.</p>
+<p>우려했던 초기 낙하도 없었다. MJCF에 <code>pelvis pos="0 0 0.793"</code>이 내장돼 있어서 <strong>qpos를 따로 주입할 필요가 없었다.</strong> 예상 실패 모드(바닥 관통, 자유낙하)가 그냥 일어나지 않았다.</p>
+<p>결과는 이랬다. <strong>학습 0, 정책 재생만으로.</strong></p>
+<table><thead><tr><th>명령 속도</th><th>생존</th><th>경로 길이</th><th>실제 속도</th><th>골반 높이 σ</th></tr></thead><tbody><tr><td>0.3 m/s</td><td>20초 무낙상</td><td>5.97m</td><td>0.299 m/s</td><td>3.1mm</td></tr><tr><td>0.5 m/s</td><td>20초 무낙상</td><td>9.47m</td><td>0.474 m/s</td><td>3.6mm</td></tr><tr><td>0.8 m/s</td><td>20초 무낙상</td><td>14.89m</td><td>0.745 m/s</td><td>4.0mm</td></tr><tr><td>0.5 m/s</td><td><strong>60초 무낙상</strong></td><td>28.67m</td><td>0.478 m/s</td><td>3.4mm</td></tr></tbody></table>
+<p>골반 높이 표준편차가 3~4mm다. 사람 걸음보다 안정적이다. 육안으로도 0.2초 간격 프레임에서 다리 교대를, 고정 카메라에서 실제 전진을 확인했다(제자리걸음이 아니라는 확인).</p>
+<p><strong>floating base가 최대 리스크라고 했는데, 걷기 자체는 하루 만에 통과했다.</strong> 진짜 벽은 다른 데 있었다.</p>
+<hr>
+<h2>4. 걷기 + 파지 = 로코매니퓰레이션, 그리고 weld 치트</h2>
+<p>걷기가 되고 파지가 되니 다음은 자명했다. <strong>걸어가서 → 멈춰서 → 집는다.</strong></p>
+<p>Unity에서 3/3 완주했다. 도달 오차 7~27mm, 들어올림 77.5~77.8mm. 영상으로 보면 그럴듯했다.</p>
+<p>그런데 파지 구간에 <strong>치트</strong>가 있었다.</p>
+<pre><code class="language-xml">&lt;equality&gt;
+  &lt;weld body1="pelvis" body2="brace_anchor" .../&gt;
+&lt;/equality&gt;</code></pre>
+<p>파지 직전에 <strong>골반을 공중의 앵커에 용접</strong>했다. 즉 파지하는 동안 로봇은 사실상 고정 베이스였다. 팔을 뻗어도 반작용이 몸에 오지 않는다.</p>
+<p>왜 그랬냐면, <strong>weld를 끄면 파지가 안 됐기 때문이다.</strong> 자유 골반에서 팔을 뻗으면 들어올린 높이가 <code>1.98mm</code>였다 — 사실상 0이다.</p>
+<p>이건 데모로는 통하지만 Physical AI 데이터로는 가치가 없다. <strong>반작용이 없는 파지는 실제 로봇에서 재현되지 않는다.</strong> 그래서 별도 트랙을 팠다.</p>
+<hr>
+<h2>5. 자유 골반의 벽 — 원인은 균형이 아니었다</h2>
+<p>"자유 골반에서 파지하려면 더 좋은 균형기가 필요하다." 이게 처음 가설이었다. 틀렸다.</p>
+<p>계측을 붙여보니 원인은 엉뚱한 데 있었다. <strong>테이블이 골반과 대퇴부를 관통한 채로 콜리전이 잡혀 있었다.</strong> 로봇이 테이블에 가까이 서면 보이지 않는 접촉이 폭발하면서 자세가 무너졌다. 균형 문제가 아니라 <strong>콜리전 아티팩트</strong>였다.</p>
+<p>해당 쌍을 <code>exclude</code>로 제외하고, 손 목표를 큐브 실제 위치로 갱신하는 <strong>closed-loop 재타겟</strong>을 붙였더니 <strong>weld 없이 lift 77.0mm를 15/15</strong>로 냈다.</p>
+<p>하지만 여기서 끝이 아니었다. 걷기 경로를 거쳐 오면 여전히 무너졌다. 두 번째 원인을 파는 데 훨씬 오래 걸렸다.</p>
+<p><strong>발목 위치 목표에 곱해지던 <code>kp 500</code>이 250Hz Nyquist 대역에서 발산하고 있었다.</strong> 눈에는 안 보이는 수치적 진동이 접촉을 끊었다 붙였다 하면서(무접촉 구간 38~44%) 마찰을 포화시켰다. 저역통과 필터(fc 20Hz)와 허리 10 DOF 재타겟으로 <strong>3/3 무낙상</strong>을 만들었다. 텔레포트도, weld도, 마찰 조작도 쓰지 않았다.</p>
+<blockquote><p><strong>여기서 얻은 감각</strong>: 휴머노이드에서 "균형이 안 잡힌다"는 증상은 거의 항상 다른 원인의 <em>결과</em>다. 균형기를 만지기 전에 접촉과 수치 안정성을 먼저 봐야 한다.</p></blockquote>
+<hr>
+<h2>6. Unity로 옮기니 결과가 매번 달랐다</h2>
+<p>헤드리스에서 정리된 걸 Unity로 이식했다. 그런데 <strong>같은 코드, 같은 설정으로 Play를 두 번 해도 결과가 갈렸다.</strong> 들어올림이 76mm일 때도, 125mm일 때도 있었다. 큐브가 얌전할 때도, 완전히 뒤집힐 때도 있었다.</p>
+<p>원인은 Plugin의 한 줄이었다.</p>
+<pre><code class="language-csharp">FindObjectsByType&lt;MjComponent&gt;(FindObjectsSortMode.None)   // MjScene.cs:142</code></pre>
+<p>Unity Plugin은 Play마다 GameObject 계층에서 MJCF를 <strong>재생성</strong>한다. 그때 루트 순서가 정렬되지 않아 매번 달라진다. 물체 순서가 바뀌면 부동소수점 <strong>합산 순서</strong>가 바뀌고, 정확히 <strong>1 ULP</strong> 차이가 생긴다. 접촉이 많은 씬에서 그게 카오스적으로 증폭된다.</p>
+<p>10번 돌려 <code>pelvis</code>/<code>box</code>/<code>table</code> 세 물체의 상대 순서를 지문으로 삼아 분류하니 <strong>6개 클래스 = 6개 고유값</strong>이었고, 같은 클래스끼리는 <strong>bit-exact</strong>였다. 순열 하나만 바꿔 1 ULP 발산을 구성적으로 재현해 인과를 확정했다.</p>
+<p>정렬 패치로 순서를 고정하자 런 간 재현성이 확보됐다. <strong>여기서부터 비로소 "개선했다"고 말할 수 있게 됐다.</strong></p>
+<h3>덤 — 오래된 오해 하나를 정정하다</h3>
+<p>프로젝트 메모에 <strong>"스크린샷 캡처가 물리를 섭동시킨다"</strong>가 있었다. 캡처를 켜면 그 스텝부터 궤적이 갈린다는 관측이었다.</p>
+<p>다시 재보니 <strong>오독이었다.</strong></p>
+<pre><code>구 체크섬 로깅 시작 스텝 : 6712   (ARM 진입 이후만 기록)
+캡처 태그 03_settled     : 6712</code></pre>
+<p>같은 숫자였다. "캡처한 스텝부터 발산"이 아니라 <strong>"로그의 첫 줄부터 이미 달랐다"</strong>였다. 진짜 발산은 훨씬 앞(step 98)에서 루트 순열 때문에 시작돼 있었다.</p>
+<p>로깅 범위를 걷기 시작까지 넓혀 다시 재니 <strong>캡처 ON 2런이 11,863행 전 구간 bit-exact</strong>였다. 캡처는 무죄였다.</p>
+<blockquote><p>범위를 넓히려면 로거부터 고쳐야 했다. 기존 로거는 매 물리스텝 <code>List&lt;string&gt;</code>에 문자열을 만들어 넣었는데, 그 GC 압력이 프레임 시간을 바꿔 <strong>계측기가 계측 대상을 오염시키고</strong> 있었다. 사전할당 구조체 배열로 바꿔 기록 시점엔 값만 복사하게 했다.</p></blockquote>
+<hr>
+<h2>7. 첫 번째 거짓말 — 사라진 토크 제한 43건</h2>
+<p>재현성이 잡히자 본론으로 갔다. export된 MJCF에서 이상한 걸 봤다.</p>
+<pre><code class="language-xml">forcelimited="false"   × 43
+forcerange="0 0"       × 43</code></pre>
+<p><strong>토크 제한이 하나도 없었다.</strong> 원본 모델에는 43개가 멀쩡히 있었다.</p>
+<pre><code class="language-xml">actuatorfrcrange="-88 88"     &lt;!-- 고관절 --&gt;
+actuatorfrcrange="-139 139"   &lt;!-- 무릎 --&gt;
+actuatorfrcrange="-5 5"       &lt;!-- 손목 --&gt;
+actuatorfrcrange="-1.4 1.4"   &lt;!-- 손가락 --&gt;</code></pre>
+<p>원인은 <strong>속성 이름의 불일치</strong>였다. 원본은 힘 제한을 <strong>joint의 <code>actuatorfrcrange</code></strong>로 주는데, Unity Plugin의 <code>MjJointSettings</code>에는 그 속성이 아예 없다. Plugin이 읽는 것은 <strong>actuator의 <code>forcerange</code></strong>인데 원본에는 그 이름이 0건이다. 임포트할 때 43건이 <strong>조용히 버려졌다.</strong></p>
+<p>상체 서보의 출력 상한은 <code>0.35 rad × kp 500 = 175 Nm</code>다.</p>
+<table><thead><tr><th></th><th>정격</th><th>실제 사용 가능</th><th>배율</th></tr></thead><tbody><tr><td>손가락</td><td>±1.4 Nm</td><td>175 Nm</td><td><strong>125배</strong></td></tr><tr><td>손목</td><td>±5 Nm</td><td>175 Nm</td><td>35배</td></tr></tbody></table>
+<p><strong>그때까지의 모든 파지 수치는 손가락이 정격의 125배 힘을 쓸 수 있는 세계에서 나온 것</strong>이었다.</p>
+<h3>고치는 법 — Plugin을 패치하지 않고</h3>
+<p>두 속성은 의미가 다르지만(전자는 joint에 걸리는 액추에이터 힘의 합, 후자는 액추에이터 개별 출력) 두 조건이 성립하면 등가다.</p>
+<ol><li>joint당 액추에이터가 정확히 1개 — <strong>43:43, 미대응 0건</strong></li><li><code>gear</code>가 전부 1 — export에서 <strong>43개 모두 <code>gear="1"</code></strong> 확인</li></ol>
+<p>그래서 원본 XML을 파싱해 <code>MjActuator.ForceRange</code>에 주입하는 Editor 메뉴를 만들었다. Plugin 수정도, 원본 XML 수정도 없다.</p>
+<blockquote><p><strong>함정</strong>: <code>MjActuator</code>가 붙은 GameObject 이름이 joint GameObject와 <strong>43건 전부 중복</strong>이었다. 이름으로 찾으면 엉뚱한 컴포넌트를 잡는다. <code>MjActuator</code> 타입에서 출발해 <code>act.Joint</code> 참조로 역추적해야 한다.</p></blockquote>
+<h3>그리고 파지가 무너졌다</h3>
+<table><thead><tr><th></th><th>무제한 토크</th><th>정격 토크</th></tr></thead><tbody><tr><td><code>lift_max_mm</code></td><td>76.51</td><td>35.76</td></tr><tr><td><code>cube_z_end_mm</code></td><td>69.98</td><td><strong>5.36</strong></td></tr><tr><td><code>z_end / z_max</code></td><td>0.915</td><td><strong>0.15</strong></td></tr><tr><td><code>cube_max_tilt</code></td><td>147.9°</td><td><strong>178.9°</strong></td></tr></tbody></table>
+<p><code>z_end/z_max</code>는 "들어 올린 높이를 끝까지 유지했는가"를 본다. 0.915는 파지, 0.15는 <strong>텀블</strong>(쳐맞아 튄 뒤 낙하)이다.</p>
+<p><strong>회귀가 아니다.</strong> 원래 안 되던 것이 드러났을 뿐이다. 여기가 진짜 출발선이었다.</p>
+<p>흥미로운 건 <strong>걷기는 오히려 좋아졌다</strong>는 점이다. 정지 시 yaw 오차가 23.2° → 3.7°로 6.3배 개선됐다. 무제한 토크가 보행을 불안정하게 만들고 있었다.</p>
+<hr>
+<h2>8. 두 번째 거짓말 — 114mm</h2>
+<p>파지 직전에 이런 일이 벌어지고 있었다.</p>
+<pre><code class="language-csharp">tableMj = pelvis + R(pelvisQuat) · TableOff;   // 테이블을 골반 기준으로 재배치</code></pre>
+<p><strong>테이블 위치를 로봇 골반에서 파생시켜 매번 다시 놓고 있었다.</strong> 화면에서는 테이블이 툭 튀어 보인다. 상수 두 개를 나란히 놓으면 이유가 보인다.</p>
+<pre><code class="language-csharp">public float goalX = 2.5f;                          // 로봇 정지 목표
+static readonly double[] TableOff = { 0.02, ... };  // 골반→테이블 오프셋</code></pre>
+<p>로봇이 목표에 정확히 서면 테이블은 <code>2.5 + 0.02 = 2.52</code>에 놓인다. 그런데 <strong>씬의 테이블은 <code>2.634</code>에 있었다.</strong></p>
+<pre><code>차이 = 114.0 mm  (순수 x축)</code></pre>
+<p>두 값이 <strong>서로를 모른 채</strong> 각자 하드코딩돼 있었고, 그 간극을 파지 직전에 테이블을 끌어와 메우고 있었다.</p>
+<h3>직관과 반대였다</h3>
+<p>"정지 정확도를 높이면 순간이동이 줄 것"이라고 생각했다. <strong>정확히 반대였다.</strong></p>
+<table><thead><tr><th>골반 yaw 오차</th><th>순간이동</th></tr></thead><tbody><tr><td>23.194°</td><td>80.9mm</td></tr><tr><td>3.677°</td><td><strong>167.0mm</strong></td></tr><tr><td>0° (이상적)</td><td>114.0mm</td></tr></tbody></table>
+<p><strong>로봇이 똑바로 설수록 커진다.</strong> 큰 yaw 오차가 우연히 그 벡터를 일부 상쇄하고 있었을 뿐이다. 예측과 실측이 1.5~5.1mm 오차로 맞아떨어져 모델이 옳다는 걸 확인했다.</p>
+<p>즉 정지 정확도 문제가 아니라 <strong>로봇을 처음부터 틀린 자리에 세우고 있던 문제</strong>였다.</p>
+<h3>헤드리스에는 왜 없었나</h3>
+<pre><code class="language-python"># 헤드리스: 골반을 goal 에 놓고, 테이블을 거기서 파생시킨 뒤 시작한다
+place_fixture(args.goal_x, args.goal_y, 0.793, 0.0)</code></pre>
+<p><strong>헤드리스는 테이블 위치를 goal에서 유도한다.</strong> 시작부터 정합이니 "순간이동"이라는 개념 자체가 없다. Unity만 테이블이 씬에 독립 배치돼 있어서 어긋났다.</p>
+<h3>꼼수와 해결의 갈림길</h3>
+<ul><li><strong>(A)</strong> 씬 테이블을 <code>2.52</code>로 옮긴다 — 쉽지만 <strong>테이블은 환경에 놓인 물체</strong>다. 로봇이 못 가니까 테이블을 옮기는 건 본말전도다.</li><li><strong>(B)</strong> <code>goalX</code>를 <code>2.614</code>로 바꾼다 — 또 하나의 하드코딩. 같은 실수의 반복이다.</li><li><strong>(C)</strong> 재배치 자체를 없앤다 — 씬 배치가 진실이고, 로봇이 거기로 간다.</li></ul>
+<p><strong>(C)로 갔다.</strong></p>
+<pre><code class="language-csharp">_goalX = _tableNominalMj.x - TableOff[0];   // 하드코딩 제거
+_goalY = _tableNominalMj.y - TableOff[1];   // 씬 배치가 진실</code></pre>
+<p>두 값이 서로 모르던 게 원인이었으니, <strong>하나를 다른 하나에서 파생시켜 구조적으로 어긋날 수 없게</strong> 만들었다. 재배치 코드는 삭제하고, 큐브는 시작할 때 테이블 기준으로 한 번만 놓는다. 로봇이 걸어오는 20초 동안 중력으로 안정화된다.</p>
+<p>남는 도착 오차는 <strong>5절에서 만든 closed-loop 재타겟</strong>이 흡수한다. 접근·파지 구간에서 큐브의 실제 위치를 보고 손 목표를 계산하므로, 큐브가 어디 있든 손이 찾아간다. 자유 골반 트랙에서 만든 장치가 여기서 회수됐다.</p>
+<hr>
+<h2>9. 결과 — 치트 두 개를 걷어냈는데 성능이 올라갔다</h2>
+<p>같은 컴파일 세션에서 토글만 바꿔 A/B를 했다(<strong>서로 다른 컴파일에서 나온 수치는 비교하면 안 된다</strong> — 여러 번 데인 규칙이다).</p>
+<table><thead><tr><th>지표</th><th>재배치 ON</th><th>재배치 OFF</th></tr></thead><tbody><tr><td>테이블 순간이동</td><td>167.0mm</td><td><strong>0.0mm</strong></td></tr><tr><td><code>lift_max_mm</code></td><td>35.76</td><td><strong>85.46</strong></td></tr><tr><td><code>cube_z_end_mm</code></td><td>5.36</td><td><strong>84.26</strong></td></tr><tr><td><strong><code>z_end / z_max</code></strong></td><td>0.15 (텀블)</td><td><strong>0.986 (파지)</strong></td></tr><tr><td><code>cube_max_tilt</code></td><td>178.9°</td><td><strong>32.6°</strong></td></tr><tr><td>정지 오차 dx/dy</td><td>−51.3 / +75.9mm</td><td><strong>−13.7 / −9.3mm</strong></td></tr></tbody></table>
+<p><strong>정격 토크에서</strong> 나온 수치다. 무제한 토크 시절의 최고 기록(<code>lift 76.51</code>)을 정격으로 넘었다. 재현성도 확인했다 — 두 런의 qpos 체크섬이 <strong>11,988행 bit-exact</strong>였다.</p>
+<p>아래가 실제 Play 녹화다. 걸어가서 → 멈추고 → 집어 올리는 한 사이클이 끊김 없이 이어진다. <strong>중간에 테이블이 튀지 않는다</strong> — 이 글의 8절이 그것에 관한 이야기다.</p>
+<p><figure><video controls playsinline preload="metadata" src="assets/11/demo-locomanip.mp4"></video><figcaption>걷기 → 정지 → 파지 한 사이클 (26초). 정격 토크, 재배치 없음, weld 없음</figcaption></figure></p>
+<p><figure><img src="assets/11/01-start.jpg" alt="시작 — 로봇은 멀리, 큐브는 테이블 위에 놓여 있다. 이제 테이블은 환경에 고정된 물체다" loading="lazy"><figcaption>시작 — 로봇은 멀리, 큐브는 테이블 위에 놓여 있다. 이제 테이블은 환경에 고정된 물체다</figcaption></figure></p>
+<p><figure><img src="assets/11/02-arrived.jpg" alt="걸어와서 테이블 앞에 선다. 목표 좌표는 씬 테이블 위치에서 유도된다" loading="lazy"><figcaption>걸어와서 테이블 앞에 선다. 목표 좌표는 씬 테이블 위치에서 유도된다</figcaption></figure></p>
+<p><figure><img src="assets/11/03-grip.jpg" alt="파지 — 손가락이 정격 ±1.4Nm 안에서 큐브를 문다" loading="lazy"><figcaption>파지 — 손가락이 정격 ±1.4Nm 안에서 큐브를 문다</figcaption></figure></p>
+<p><figure><img src="assets/11/04-lifted.jpg" alt="들어올림 — 큐브가 테이블에서 떨어져 유지된다. z_end/z_max = 0.986" loading="lazy"><figcaption>들어올림 — 큐브가 테이블에서 떨어져 유지된다. z_end/z_max = 0.986</figcaption></figure></p>
+<hr>
+<h2>10. 배운 것</h2>
+<p><strong>리스크는 예상한 곳에 없었다.</strong> 조사 단계에서 최대 미지수로 꼽은 <code>freejoint</code>(걷기)는 하루 만에 통과했다. 정작 발목을 잡은 건 콜리전 아티팩트, 250Hz 수치 발산, 임포트에서 사라진 속성, 서로 모르는 두 상수였다. <strong>사전 리스크 평가는 조사할 대상을 정해주지, 실제 난이도를 알려주지 않는다.</strong></p>
+<p><strong>성능이 좋아 보이면 왜 좋은지 물어야 한다.</strong> 며칠간 게인을 만졌지만 거의 안 움직였다. 당연했다 — 문제는 게인이 닿는 곳에 없었다.</p>
+<p><strong>증상과 원인을 혼동하지 말 것.</strong> "테이블이 순간이동한다"는 증상이었고, 원인은 "로봇이 틀린 자리에 서 있다"였다. 증상을 지우려고 테이블을 옮겼다면 로봇은 여전히 큐브에서 어긋난 곳에서 팔을 뻗었을 것이고, 그걸 보상하느라 비물리적 토크가 계속 필요했을 것이다. <strong>두 거짓말은 사실 하나의 뿌리였다.</strong></p>
+<p><strong>같은 값이 두 곳에 있으면 언젠가 어긋난다.</strong> 고치는 방법은 둘을 맞추는 게 아니라 <strong>하나를 다른 하나에서 파생시켜 맞출 필요를 없애는 것</strong>이다.</p>
+<p><strong>직관은 방향까지 틀릴 수 있다.</strong> "똑바로 설수록 순간이동이 줄 것"이라는 예상은 정확히 반대였다. 실측이 아니었다면 정지 정확도를 높이는 데 시간을 더 썼을 것이고, 그럴수록 증상은 악화됐을 것이다.</p>
+<p><strong>계측기부터 의심할 것.</strong> "캡처가 물리를 바꾼다"는 오래된 메모는 틀렸고, 그 오해의 출처는 로그의 시작점이었다. 로거 자체가 프레임 시간을 바꾸고 있던 것도 같은 부류다.</p>
+<p><strong>범용화는 7번째에서 값을 한다.</strong> <code>ReachVerifier</code>도 <code>MujocoPoseStreamer</code>도 코드 수정 없이 설정 교체만으로 G1에 붙었다. 6대를 세우며 참았던 일반화가 다리 달린 로봇에서 회수됐다.</p>
+<hr>
+<h2>11. 남은 것</h2>
+<p>정직하게 적어둔다.</p>
+<ul><li><strong>조건 하나, n=2다.</strong> 검증은 큐브 격자의 한 모서리(<code>dx−5, dy−5</code>)에서만 했다. 격자 전반의 강건성은 미해결이다.</li><li><strong>정지 정확도가 왜 같이 좋아졌는지 설명하지 못한다.</strong> 목표가 114mm 멀어졌는데 도착 오차가 −51/+76mm에서 −14/−9mm로 줄었다. 제동 거리와의 상호작용으로 보이지만 검증 전이다.</li><li><strong>루트 순서 정렬 패치는 이 저장소 밖에 있다.</strong> Plugin 패키지를 갱신하면 날아가고, 런마다 결과가 갈리는 상태로 돌아간다.</li><li><strong>걷기 정책은 여전히 다리 12 DOF 전용이다.</strong> 상체는 별도 컨트롤러가 맡고 있고, 둘은 서로를 모른다. 전신 협응은 다음 문제다.</li></ul>
+<p>다음은 격자 전반의 강건성이다. 한 조건에서 되는 것과 여러 조건에서 되는 것은 다른 문제다.</p>
+</section>
+</article>
+
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

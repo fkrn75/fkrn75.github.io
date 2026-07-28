@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10편. VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="09-mycobot-push-journey.html">← 9편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="11-humanoid-grasp-two-cheats-removed.html">11편 →</a></nav>
+<article>
+<h1>10편. VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: VLA (ADR-0012 / ADR-0013, 2026-06-02 ~ ) 한 줄 요약: 데이터를 만들 수 있는 로봇이 생겼다. 이제 그 데이터로 진짜 VLA를 향한다. 두 물리 스택의 "이중 진실" 문제를 정리하고(ADR-0012), LeRobot v3.0으로 PoC를 실증하고(G1), 4개의 Gate로 스케일을 향해 나아가는 — 시리즈의 현재이자 미래.</p></blockquote>
+<hr>
+<h2>1. 처음의 목표로 돌아오다</h2>
+<p><a href="01-rcab-era-rendering-and-data-pipeline.html">1편</a>의 출발점은 "로봇 AI 학습 데이터를 싸게 대량 생산한다"였다. 9편을 지나오며 우리는 그걸 만들 <strong>엔진(MuJoCo)</strong> 과 <strong>로봇(SO-ARM101)</strong> 을 확보했다. 이제 마지막 질문이다 — <em>이 데이터로 실제 VLA를 학습시킬 수 있는가.</em></p>
+<p><strong>VLA(Vision-Language-Action)</strong> 는 이미지와 자연어 지시를 받아 로봇 행동을 출력하는 모델이다. <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 심은 복선이 여기서 회수된다 — <strong>Gemini Robotics SDK가 MuJoCo를 1st-party로 지원</strong>한다. 우리가 MuJoCo로 데이터를 만들면, 그 데이터를 먹는 쪽과 엔진이 같아진다. "Gemini 두뇌 + MuJoCo 정본 몸"이라는 그림이다.</p>
+<hr>
+<h2>2. 두 진실의 정리 — ADR-0012</h2>
+<p>Phase A/B를 지나며 프로젝트엔 <strong>두 개의 물리 스택</strong>이 공존하게 됐다.</p>
+<table><thead><tr><th></th><th>구 스택</th><th>신 스택</th></tr></thead><tbody><tr><td>물리</td><td>RCAB + ECS + Havok</td><td>MuJoCo Plugin + Unity</td></tr><tr><td>데이터 입력</td><td><code>frame_NNNN.json</code> (exporter v2.0)</td><td>MuJoCo native qpos</td></tr><tr><td>상태</td><td>push 동작 불능</td><td>Gate 전부 통과</td></tr></tbody></table>
+<p>VLA 진입 시점에 이게 <strong>이중 진실 소스(dual source of truth)</strong> 문제를 일으켰다. <code>Assets/CLAUDE.md</code>(2026-04-17 동결)는 RCAB 중심인데, 메모리·ADR은 MuJoCo 중심이다. 두 진실이 충돌하는 채로 데이터 파이프라인을 만들면 포맷 불일치와 혼선이 불가피했다.</p>
+<p>2026-06-02, 분리토론과 팀토론을 거쳐 결정했다(ADR-0012).</p>
+<blockquote><p><strong>Decision 1</strong>: VLA 데이터 생산·평가의 <strong>단일 진실 소스 = MuJoCo</strong>.</p>
+<ul><li>observation = MuJoCo native frame의 qpos (관절각 시퀀스)</li><li>action = qpos delta 또는 절대값 (<code>qpos7_seq_flat</code>)</li><li>좌표 = <strong>mucujo native</strong> (Unity↔MuJoCo swap 없이 MuJoCo 기준)</li><li>포맷 = lerobot 공식 <code>LeRobotDataset</code> API로 v3.0 직접 생성</li><li>features 계약 = <code>docs/vla_poc_schema.md</code> 단일 정본</li></ul>
+<p><strong>Decision 2</strong>: RCAB + ECS + Havok = <strong>legacy 격리</strong>. 삭제하지 않고 보존하되, 신규 VLA 경로에서 제외.</p></blockquote>
+<p><a href="02-first-robot-arm-and-rl-pipeline.html">2편</a>에서 만든 <code>frame_NNNN.json</code> exporter(v2.0)가 여기서 공식적으로 은퇴한다. 과거의 설계가 한 바퀴 돌아 legacy가 되는 순간이다.</p>
+<hr>
+<h2>3. G1 PoC — 말이 아니라 코드로</h2>
+<p>ADR의 결정을 코드로 증명했다. 이게 G1(첫 Gate)이다.</p>
+<pre><code>Scripts/vla_poc/build_lerobot_poc.py
+└─ SO-ARM101 push 에피소드에서 MuJoCo native frame의 qpos를 직접 읽어
+   lerobot 공식 LeRobotDataset API로 v3.0 dataset 생성</code></pre>
+<ul><li><strong>결과: SMOKE_OK</strong> — HDF5 + LeRobot v3.0 + RLDS <strong>3형식 메타 6/6 일치</strong>.</li><li><strong>핵심 발견</strong>: RCAB 데이터 경로(<code>frame_NNNN.json</code>, exporter v2.0)는 <strong>전혀 사용되지 않았다.</strong> MuJoCo native 경로만으로 v3.0 dataset이 완전히 생성됐다. → "이중 파이프라인 불필요, 격리 정당"이 입증됐다.</li></ul>
+<p>여기엔 작은 결정이 하나 더 있었다. PoC를 "기존 exporter를 개조"하는 게 아니라 <strong>lerobot 공식 API를 직접 호출</strong>하는 방식으로 갔다(lerobot 0.5.1 = v3.0 실측, <code>Python/.venv-lerobot</code>). 자체 exporter를 한 겹 더 쌓는 대신 업스트림 표준에 직접 올라타, 버전 추종·호환성·커뮤니티 표준을 공짜로 얻었다.</p>
+<hr>
+<h2>4. 4-Gate — 스케일을 향한 사다리</h2>
+<p>VLA 전체를 한 번에 가지 않는다. <a href="06-mujoco-phase-a-validation.html">6편</a>의 Phase A처럼, Gate를 하나씩 통과한다.</p>
+<pre><code>G1  PoC          MuJoCo native qpos → LeRobot v3.0 생성        ✅ SMOKE_OK
+G2  round-trip   qpos로 ACT 학습 → 추론 → MuJoCo 실행 복귀      ⏳
+G3  이중성 ADR    좌표/feature 정의 엄밀화, action space 확정    ⏳
+G4  스케일        에피소드 대량 생성 → 학습 데이터 납품          ⏳</code></pre>
+<ul><li><strong>G2(round-trip)</strong> 가 다음 관문이다. MuJoCo native qpos로 ACT(모방학습 정책)를 학습시키고, 추론 결과를 다시 MuJoCo에서 실행해 "데이터 → 모델 → 행동"의 고리가 닫히는지 본다. 여기서 가장 큰 리스크는 <strong>좌표계 혼동</strong> — 그래서 <code>docs/vla_poc_schema.md</code>의 feature 정의를 엄밀화하는 게 필수다.</li><li><strong>G3 → G4</strong> 로 가며 이중성을 정리하고, 마침내 대량 생성으로 스케일한다.</li></ul>
+<hr>
+<h2>5. 좌표 원칙 — swap하지 말 것</h2>
+<p>2기 내내 우리를 괴롭힌 건 <strong>Unity ↔ MuJoCo 좌표 변환</strong>이었다(Unity는 Y-up 좌상, MuJoCo는 Z-up 우상). <a href="07-phase-b-robot-lineup.html">블로그 곳곳</a>의 함정 절반이 이 swap에서 나왔다.</p>
+<p>ADR-0012의 답은 단호하다 — <strong>VLA 데이터는 mucujo native 좌표로. swap하지 않는다.</strong> Unity를 경유하는 순간 변환 오차와 부호 실수가 끼어든다. 데이터의 기준을 MuJoCo <code>mjData.xpos</code>(Z-up) 하나로 고정했다.</p>
+<h3>그리고 최신 결정 — ADR-0013 (2026-06-06)</h3>
+<p>이 원칙이 가장 최근에 또 한 번 시험받았다. Gemini Robotics-ER 데모(이미지+자연어 → 물체 조작)를 설계하며 "화면 2D 클릭 점을 3D 좌표로 어떻게 바꾸나"가 문제가 됐다. 첫 결론은 Unity <code>Physics.Raycast</code> 였는데 — 틀렸다.</p>
+<blockquote><p><strong>MuJoCo geom은 Unity <code>Physics.Raycast</code>로 못 맞춘다.</strong> MuJoCo는 자체 충돌 세계를 가지며 Unity PhysX와 별개다. 두 충돌계는 공존하지 않는다. 정답은 <strong><code>mj_ray</code>(MuJoCo native ray)</strong> 를 직접 호출하는 것. 카메라 ray를 MuJoCo native 공간(Z-up)에서 정의하고 <code>mj_ray</code>로 쏘면 <strong>좌표 변환 손실 0</strong>이다(ADR-0012 native 원칙 준수).</p></blockquote>
+<p>여기서도 안전장치는 테스트였다 — <code>SwizzleUtil</code>(좌표 변환)을 <strong>단위테스트로 잠근다.</strong> 이중 swizzle/부호 오류는 "약간 어긋남"으로 늦게 발견돼 VLA 데이터를 대량 생성한 뒤에야 드러나는 게 최악의 시나리오라서.</p>
+<hr>
+<h2>6. 10편 회고 — 그리고 시리즈를 닫으며</h2>
+<p>이 편의 교훈:</p>
+<ul><li><strong>진실은 하나로.</strong> 두 스택이 공존하면 진실 소스를 명시적으로 하나로 정하라(MuJoCo). 나머지는 보존하되 격리.</li><li><strong>표준에 직접 올라타라.</strong> 자체 exporter를 쌓지 말고 공식 <code>LeRobotDataset</code> API로. 업스트림이 유지보수를 대신해준다.</li><li><strong>Gate로 스케일하라.</strong> PoC → round-trip → 정의 → 스케일. 한 번에 큰 걸 만들지 않는다.</li><li><strong>좌표는 native 하나로 고정, 테스트로 잠근다.</strong> swap은 오차와 부호 실수의 근원이다.</li></ul>
+<hr>
+<h3>두 시대를 지나며</h3>
+<p>이 시리즈는 같은 목표를 <strong>두 번</strong> 구현한 기록이었다.</p>
+<ul><li><strong>1기(ECS/RCAB)</strong> 는 화려했다 — 21종 로봇, 1,001 에피소드, 브라우저 데모. 하지만 "이름만 RCAB인 PD+FK"와 단방향 인터페이스가 Push 앞에서 무너졌다(<a href="05-rcab-limits-and-mujoco-migration.html">5편</a>).</li><li><strong>2기(MuJoCo)</strong> 는 정직했다 — Push 95%를 편법 없이 만들고(<a href="06-mujoco-phase-a-validation.html">6편</a>), 재현성을 bit-exact로 박고(<a href="07-phase-b-robot-lineup.html">7편</a>), VLA 표준에 정렬했다.</li></ul>
+<p>가장 값진 건 <strong>"잘 되는 1기를 멈춘 결정"</strong> 이었다. 매몰비용을 버리고 더 정확한 토대로 갈아탄 그 한 번이, VLA로 가는 길을 열었다.</p>
+<p>되돌아보면 반복된 교훈은 몇 줄로 줄어든다.</p>
+<blockquote><ul><li>이름을 정직하게 붙여라. 잘못된 명명은 능력에 대한 착시를 만든다.</li><li>튜닝 한계와 구조 한계를 구분하라. 구조 문제는 구조로만 풀린다.</li><li>본질을 못 이기면 우회하라 — 단, "모양은 보존하고 움직임만 단순화"처럼 의도를 지키며.</li><li>재현성과 좌표는 타협하지 말고, 테스트로 잠가라.</li><li>측정이 아키텍처를 결정한다. 로그가 아니라 시각 증거로 판정하라.</li></ul></blockquote>
+<p>VLA는 아직 G2를 향하는 중이다. 이 시리즈도 거기서부터는 <em>진행형</em> 이다. 다음 기록은 round-trip이 닫히는 날, 다시 이어 쓰겠다.</p>
+<hr>
+<p><em>시리즈 목차로 돌아가기: <a href="index.html">README</a></em></p>
+</article>
+<nav class="nav"><a href="09-mycobot-push-journey.html">← 9편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="11-humanoid-grasp-two-cheats-removed.html">11편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

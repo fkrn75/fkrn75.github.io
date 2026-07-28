@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5편. 벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="04-multirobot-sorting-handover-browser-demo.html">← 4편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="06-mujoco-phase-a-validation.html">6편 →</a></nav>
+<article>
+<h1>5편. 벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: 전환점 — ADR-0008 / ADR-0009 (2026-04-25) 한 줄 요약: 21종 로봇이 돌아가는데도 Push만은 끝내 안 됐다. 그 이유를 파고들자 "튜닝 문제"가 아니라 "아키텍처 문제"였다. 잘 굴러가던 1기를 멈추고, 물리 엔진을 MuJoCo로 갈아치우기로 한 날의 기록.</p></blockquote>
+<hr>
+<h2>1. 잘 되는데, 왜 갈아엎나</h2>
+<p><a href="04-multirobot-sorting-handover-browser-demo.html">4편</a>까지 — 21종 로봇, 1,001 에피소드, 멀티로봇 시연, 브라우저 데모. 겉으로는 성공적이었다. 그런데 두 방향에서 동시에 "이대로는 안 된다"는 신호가 왔다.</p>
+<ul><li><strong>밖에서</strong>: Stage 7 시연을 본 주변의 평가는 냉정했다. "비즈니스 모델이 뭐냐", "NVIDIA Isaac Sim 카피 아니냐." 기술 품질이 아니라 <em>포지셔닝</em>에 대한 의문이었다. (이 사업적 고민은 ADR-0008 '듀얼 트랙 전략'으로 정리됐는데, 이 글은 기술 전환에 집중하므로 가볍게만 짚는다.)</li><li><strong>안에서</strong>: Push가 끝내 안 됐다. 그리고 그 원인을 파고들수록, 문제가 한 곳이 아니라는 게 드러났다.</li></ul>
+<p>2026-04-25, 5인 페르소나 토론과 외부 AI 4종 자문을 거쳐 결론이 났다. <strong>물리 엔진을 MuJoCo로 바꾼다.</strong> 이 글은 그 결정의 근거를 정리한다.</p>
+<hr>
+<h2>2. 첫 번째 진실 — 우리 "RCAB"은 RCAB이 아니었다</h2>
+<p>가장 뼈아픈 자기 고백부터. <a href="03-robot-agnostic-architecture-and-rcab.html">3편</a>에서 도입한 RCAB은 이름이 잘못됐다.</p>
+<p>학술적으로 <strong>RCAB(Reduced Coordinate Articulation Body)</strong> 는 관절 자유도를 최소 좌표로 표현하고 운동 방정식을 적분하는 방식을 말한다. MuJoCo, MJX, Featherstone이 이 계통이다. 진짜 RCAB이라면 <strong>접촉력 피드백, 관절 가속도 연산, 구속력 계산</strong>을 제공해야 한다.</p>
+<p>그런데 우리 구현체는 실제로는 이랬다.</p>
+<pre><code>"RCAB" 실체 =  PD 제어기 + FK 연산 + 관절각 Clamp
+            =  물리 시뮬레이션이 아니라 운동학적 위치 설정(Kinematic Pose Setting)
+            =  충돌·마찰·접촉력은 전부 Havok에 위임</code></pre>
+<p>이름엔 "Reduced Coordinate"가 붙었지만 내부는 <strong>서보 제어 + FK</strong>였다. 진짜 동역학(dynamics)이 없었다. 그래서 "힘으로 미는" 동작이 원리적으로 불가능했다.</p>
+<hr>
+<h2>3. 두 번째 진실 — Push는 튜닝으로 풀리는 문제가 아니었다</h2>
+<p>Push 실패가 파라미터 문제가 아님을 확인한 게 결정적이었다.</p>
+<pre><code>[제어 루프에 필요한 것]
+로봇이 물체에 가한 힘(contact force) → 제어기로 피드백 → 다음 명령 보정
+
+[우리 아키텍처의 현실]
+Havok ──(위치)──▶ ECS        ← 단방향만 지원
+ECS  ──(힘)──X──▶ Havok       ← 접촉력을 제어 루프로 못 가져온다</code></pre>
+<p>ECS-Havok 인터페이스는 <strong>단방향(Havok → ECS 위치)</strong> 이었다. 밀기에서 핵심인 "내가 가한 힘"을 제어 루프가 알 수 없었다. 물체를 EE 위치에 강제로 끌어다 붙이는 programmatic 우회로 40~50%까지 올렸지만, 그건 물리가 아니라 <strong>스크립트 편법</strong>이었다.</p>
+<blockquote><p>핵심: <strong>이 한계는 ECS-Havok 분리 아키텍처가 유지되는 한 절대 해소되지 않는다.</strong> 파라미터 100개를 만져도 단방향 인터페이스는 양방향이 되지 않는다.</p></blockquote>
+<p>(이후 사용자는 이를 더 강하게 정리했다 — "RCAB push는 측정 가치 없을 만큼 전혀 동작하지 않는다." 그래서 <a href="10-vla-data-generation-4gate.html">10편</a>의 VLA 단계에서 RCAB와의 정량 비교 자체가 폐기된다.)</p>
+<hr>
+<h2>4. 세 번째 진실 — Havok이 미래를 막는다</h2>
+<p>기술적 막다른 길이 하나 더 있었다. <strong>Havok Physics for Unity는 Unity 6.3 LTS에서 공식 지원 목록에서 빠진다.</strong></p>
+<ul><li>Havok에 의존하는 한 Unity 6.3 LTS 업그레이드가 <strong>불가능</strong>해진다(의존 코드 전면 파괴).</li><li>즉 현재 스택을 유지하면 <strong>Unity 버전 락인</strong>. 보안 패치·WebGPU API 업데이트·DOTS 신기능을 못 받는다.</li></ul>
+<p>"지금 되는 것"을 위해 "앞으로 못 가는" 구조였다.</p>
+<hr>
+<h2>5. 그렇다면 무엇으로 — 물리 엔진 비교</h2>
+<p>대안을 찾을 때 학술적 근거를 봤다. Erez·Tassa·Todorov의 <em>"Simulation Tools for Model-Based Robotics"</em> (ICRA 2015)와 SimBenchmark의 결론은 일관됐다.</p>
+<table><thead><tr><th>엔진</th><th>manipulation 정확도</th><th>contact 안정성</th><th>RL 학습 속도</th></tr></thead><tbody><tr><td><strong>MuJoCo</strong></td><td><strong>1위</strong></td><td><strong>1위</strong></td><td><strong>1위</strong></td></tr><tr><td>Bullet</td><td>2위</td><td>3위</td><td>2위</td></tr><tr><td>ODE</td><td>3위</td><td>4위</td><td>3위</td></tr><tr><td>PhysX</td><td>4위</td><td>2위</td><td>4위</td></tr></tbody></table>
+<p>MuJoCo의 우위는 <strong>generalized coordinate + Gauss 원리 기반 contact solver</strong>에서 온다. 집기·밀기·끼우기·나사 조임처럼 <strong>접촉이 빈번한 manipulation</strong>에서 특히 두드러진다. 우리가 못 한 바로 그 영역이다.</p>
+<h3>결정타 — 생태계 정렬</h3>
+<p>기술만이 아니었다. <strong>Gemini Robotics SDK(DeepMind)가 MuJoCo를 1st-party로 지원</strong>한다. MuJoCo는 DeepMind가 2021년 인수 후 오픈소스화(Apache 2.0)한 엔진이라, SDK와 같은 회사 제품이다. fine-tuning 파이프라인·시뮬레이션 표준·데모 수집 프로토콜이 전부 MuJoCo 기반으로 명세돼 있다.</p>
+<p>데이터를 만드는 우리가, <em>데이터를 먹는 쪽(VLA)</em> 의 표준 엔진과 같아진다는 뜻이었다. (<a href="10-vla-data-generation-4gate.html">10편</a>에서 이게 그대로 현실이 된다.)</p>
+<hr>
+<h2>6. 기각된 길들</h2>
+<p>MuJoCo로 가기 전, 다른 길도 진지하게 검토하고 하나씩 접었다.</p>
+<table><thead><tr><th>대안</th><th>기각 이유</th></tr></thead><tbody><tr><td><strong>MJX (MuJoCo XLA)</strong></td><td>RL 속도는 빠르나 실시간 시각화·WS·Unity 통합이 미성숙. Phase C 이후 보조로 보류</td></tr><tr><td><strong>PhysX SDK 5 직접 통합</strong></td><td>비공식·Unity 내부 PhysX와 충돌 위험. 게다가 Isaac Sim의 엔진이 PhysX라 "카피" 구조 강화</td></tr><tr><td><strong>Unity ArticulationBody</strong></td><td>공식 문서가 "cross-platform 결정론적 시뮬레이션을 보장 안 함" 명시. <strong>재현성</strong>이 데이터 생산의 생명인데 탈락</td></tr><tr><td><strong>NVIDIA Isaac Sim</strong></td><td>Omniverse 종속 + 서버 GPU(A100) 필수 → "CPU 서버" 차별점과 정면 충돌</td></tr><tr><td><strong>Genesis</strong></td><td>RL 속도는 인상적이나 manipulation/contact 검증 사례 부족</td></tr><tr><td><strong>Gazebo Sim</strong></td><td>ROS 2엔 강하나 contact 정확도 열위 + Gemini SDK 1st-party 아님</td></tr></tbody></table>
+<p>특히 <strong>ArticulationBody 기각</strong>이 의미심장하다. 재현성(같은 seed·버전 → trajectory 차이 &lt; 1cm)은 <em>학습 데이터의 신뢰도</em> 그 자체다. 결정론을 보장 못 하는 엔진은, 아무리 편해도 데이터 회사에겐 쓸 수 없었다.</p>
+<hr>
+<h2>7. 결정 — MuJoCo 채택과 Phase A 로드맵</h2>
+<p><strong>MuJoCo C++ + Unity 1st-party Plugin을 물리 엔진으로 채택</strong>하고, 가장 작은 검증(Panda 1대)부터 시작하기로 했다.</p>
+<pre><code>Phase A (1~2개월) : Panda 단일 PoC — "MuJoCo가 RCAB보다 나은가"를 수치로 증명
+Phase B (2~4개월) : 로봇 4대+ 마이그레이션, RCAB ECS 시스템 5종 제거
+Phase C (4~6개월) : 공장 트윈 + AMR + 학습 데이터 파이프라인 완성
+Phase D (6~12개월): Havok/ECS 물리 제거 → Unity 6.3 LTS 업그레이드</code></pre>
+<p>Phase A의 합격 기준(Gate)을 <strong>수치로 못 박은</strong> 게 중요하다. "되는 것 같다"가 아니라 측정이다.</p>
+<table><thead><tr><th>항목</th><th>목표</th><th>(구 RCAB)</th></tr></thead><tbody><tr><td>Reach 성공률</td><td>95%+</td><td>~100% (유지 확인)</td></tr><tr><td><strong>Push 성공률</strong></td><td><strong>90%+</strong></td><td><strong>40~50% (편법 포함)</strong></td></tr><tr><td>WS 9091 스트리밍</td><td>Stage 7과 시각적으로 동일</td><td>—</td></tr><tr><td>데이터 export</td><td>RLDS / LeRobot v3.0</td><td>v2.0</td></tr><tr><td><strong>재현성</strong></td><td>같은 seed·버전 → <strong>&lt; 1cm</strong></td><td>보장 없음</td></tr></tbody></table>
+<p>그리고 분리 원칙도 정했다 — <strong>물리만 MuJoCo, 시각화는 Unity URP, LiDAR는 Unity Raycast.</strong> MuJoCo의 약점(native vision/LiDAR)을 Unity 강점으로 메우는 설계다.</p>
+<blockquote><p>또 하나의 규칙: <strong>로그 기반 완료 판정 금지.</strong> 시각 증거(스크린샷/영상) + 사용자 최종 판정으로만 Gate를 통과시킨다. "로그상 됐다"는 함정을 너무 많이 봤다.</p></blockquote>
+<hr>
+<h2>8. 5편 회고 — 잘 되는 걸 멈추는 용기</h2>
+<ul><li><strong>이름을 정직하게.</strong> "RCAB"이라 불렀지만 실은 PD+FK였다. 잘못된 명명이 능력에 대한 착시를 만든다.</li><li><strong>튜닝 한계와 구조 한계를 구분하라.</strong> Push는 파라미터가 아니라 단방향 인터페이스의 문제였다. 구조 문제는 구조로만 풀린다.</li><li><strong>"지금 되는 것"이 "앞으로 못 가는 것"일 수 있다.</strong> Havok 락인이 그랬다.</li><li><strong>재현성은 타협 불가.</strong> 데이터 회사에게 결정론 없는 엔진은 선택지가 아니다.</li><li><strong>표준에 정렬하라.</strong> 데이터를 먹는 쪽(Gemini/VLA)의 엔진과 같아지는 건 공짜로 얻는 해자다.</li></ul>
+<p>여기서 <strong>2기 — MuJoCo 시대</strong>가 시작된다. <strong>6편</strong>은 그 첫 챕터다. "MuJoCo Plugin이 Unity 6.2에서 정말 도는가?"라는 Week 1의 떨리는 검증부터, Reach 100% → Push 95% → Headless 스트리밍 → 표준 데이터 출력까지 — Phase A의 5단계 Gate를 하나씩 통과하는 과정이다.</p>
+<hr>
+<p><em>다음 편: <a href="06-mujoco-phase-a-validation.html">6편 — MuJoCo Phase A: 5단계의 검증</a></em></p>
+</article>
+<nav class="nav"><a href="04-multirobot-sorting-handover-browser-demo.html">← 4편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="06-mujoco-phase-a-validation.html">6편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

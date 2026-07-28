@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3편. 하나를 위한 설계, 스물하나를 위한 설계 — 로봇-독립 아키텍처와 RCAB 물리</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="02-first-robot-arm-and-rl-pipeline.html">← 2편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="04-multirobot-sorting-handover-browser-demo.html">4편 →</a></nav>
+<article>
+<h1>3편. 하나를 위한 설계, 스물하나를 위한 설계 — 로봇-독립 아키텍처와 RCAB 물리</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 6 (2026-03) 한 줄 요약: Panda 한 대는 됐다. 그런데 고객 로봇은 제각각이다. URDF 하나로 어떤 팔이든 붙는 구조를 만들고, PhysX+ECS 이중 물리 문제를 풀기 위해 자체 물리(RCAB)를 도입한다. 로봇은 21종이 된다.</p></blockquote>
+<hr>
+<h2>1. 1대를 위한 코드는 21대 앞에서 무너진다</h2>
+<p><a href="02-first-robot-arm-and-rl-pipeline.html">2편</a>에서 Panda 한 대를 세웠다. 그런데 우리 정체성은 "데이터 생산 도구"다. 고객마다 로봇이 다르다 — Panda, UR5e, KUKA, myCobot, Doosan… 로봇마다 전용 스크립트를 새로 짜면, 코드는 21배로 불어나고 유지보수는 불가능해진다.</p>
+<p>그래서 Phase 6의 질문은 하나였다. <strong>"로봇이 무엇이든, 같은 코드로 돌릴 수 있는가?"</strong></p>
+<hr>
+<h2>2. IRobotController — 로봇을 인터페이스 뒤로 숨기다</h2>
+<p>핵심은 추상화다. 모든 로봇 제어를 <code>IRobotController</code> 하나의 인터페이스 뒤로 숨겼다.</p>
+<pre><code>IRobotController  (관절 제어·EE 위치·그리퍼의 공통 계약)
+├── PandaJointController      (Franka Panda 전용)
+├── MyCobotJointController    (myCobot 280 전용)
+└── GenericRobotController    (URDF 기반 — 어떤 로봇이든)
+      ↑
+   ECSArmController           (ECS/RCAB 모드 브릿지)</code></pre>
+<p>상위 시스템(태스크, 시연 Expert, IK 솔버)은 구체 로봇을 모른다. <code>IRobotController</code>만 본다. 새 로봇이 와도 상위 코드는 손대지 않는다.</p>
+<h3>범용 셋업 프레임워크 — URDF 하나면 끝</h3>
+<p><code>RobotSetupProfile</code>(ScriptableObject)을 도입해 <strong>URDF 하나로 로봇을 자동 구성</strong>하게 했다.</p>
+<pre><code>RobotSetupProfile (SO)  ← URDF에서 CreateFromURDF()로 자동 생성
+├─ joints[], armReach, linkNames        (본체 정보)
+├─ EndEffectorProfile (교체 가능)        (그리퍼/흡착/용접)
+│   ├─ GripperProfile
+│   ├─ SuctionProfile   (스텁)
+│   └─ WeldingProfile   (스텁)
+└─ cachedVisualAxes[]                    (에디터 타임 사전 계산 — 아래 5절)
+        ↓
+RobotSetup (단일 진입점) → Spawner/Controller/VisualSync를 한 번에 구성</code></pre>
+<p>엔드이펙터를 <strong>프로파일로 교체</strong>할 수 있게 한 게 포인트다. 같은 팔에 그리퍼 대신 흡착 패드를 끼우는 식의 확장을 코드 수정 없이 열어뒀다.</p>
+<hr>
+<h2>3. 이중 물리 문제 — PhysX와 ECS가 싸우다</h2>
+<p>여기서 가장 깊은 기술적 늪을 만난다. 로봇을 ECS(DOTS)로 옮기려 하자, <strong>두 물리 엔진이 충돌</strong>했다.</p>
+<ul><li>Unity의 <code>ArticulationBody</code>는 <strong>PhysX</strong> 기반이다.</li><li>우리는 성능을 위해 <strong>ECS + Havok</strong>으로 가려 했다.</li><li>둘을 같이 돌리니 좌표 변환이 누적되고, 결정적으로 <strong>Havok solver가 런타임에 바뀐 <code>PhysicsJoint</code> 타깃을 무시</strong>했다. 모터 명령이 먹히지 않았다.</li></ul>
+<p><code>FixedJoint</code> 생성/파괴는 동작했지만, 질량비 20000:1 + 프레임 불일치로 Transport 단계에서 <strong>NaN</strong>이 터졌다.</p>
+<h3>해법 — RCAB: 모터는 우리가, 충돌은 Havok이</h3>
+<p>결론은 <strong>역할 분리</strong>였다. 자체 물리 레이어 <strong>RCAB</strong>(이 프로젝트에서는 "PD 서보 + FK"를 뜻한다 — 학술적 Featherstone과는 다르다. 이 명명이 훗날 <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 정확히 문제가 된다)을 만들었다.</p>
+<pre><code>RCABRuntimeSpawner → RCAB 엔티티 체인 (PhysicsBody/Joint 없음!)
+├ WaypointInterpolationSystem   사다리꼴 가감속 보간 → JointCommand
+├ RCABCollisionClampSystem      예측 FK → 구-구 충돌 검사 → 부분 클램핑
+├ RCABDynamicsSystem            PD 토크 + 반적분 오일러 (Kp=1500, Kd=0 자동 임계감쇠)
+├ RCABForwardKinematicsSystem   FK (관절각 → 링크 월드 위치/회전)
+└ RCABVisualSync                관절각 → 메시 회전 동기화</code></pre>
+<ul><li><strong>모터 제어</strong>: RCAB(순수 PD+FK). PhysicsJoint 불필요.</li><li><strong>물리 솔버</strong>: Havok은 <em>유지</em>. 단 충돌 감지·물체 물리·그리퍼 TCP 감지에만 쓴다.</li><li><strong>잡기</strong>: <code>FixedJoint</code>를 버리고 <strong>직접 위치 추적</strong>(<code>GraspFollowSystem</code>)으로. 잡은 물체를 매 FixedUpdate마다 EE에 맞춰 옮긴다. NaN 0건, 100% 안정.</li></ul>
+<h3>자기충돌 — cuRobo 스타일 구 근사</h3>
+<p>로봇이 자기 몸에 부딪히지 않게, cuRobo 방식의 <strong>18개 구(球) 근사</strong>(팔 12 + 본체 3 + 그리퍼 3)로 충돌을 검사했다. 핵심 아이디어는 <strong>부분 클램핑</strong>이다.</p>
+<blockquote><p>초기엔 충돌 예측 시 전체 관절을 멈췄다(All-or-Nothing). 그러면 팔이 통째로 굳는다. → <strong>충돌 쌍의 말단 관절만</strong> 되돌리고 <strong>근위 관절은 자유</strong>롭게 두는 부분 클램핑으로 바꿨다(2026-03-10). "실제 로봇처럼 에피소드 리셋 없이 관통을 막는 물리적 장벽" 역할을 한다.</p></blockquote>
+<hr>
+<h2>4. 삽질: Isaac Sim 방식 비주얼 축 사전 계산 (Sign flip baking)</h2>
+<p>로봇을 화면에 정확히 돌리려면 <strong>ROS(URDF) 좌표 → Unity 좌표</strong> 변환이 매 프레임 필요하다. 관절이 많고 로봇이 많으면 이 변환이 누적 비용이 된다. 그리고 부호(±) 하나 틀리면 팔이 거꾸로 꺾인다.</p>
+<p>Isaac Sim의 아이디어를 빌렸다 — <strong>변환을 런타임이 아니라 에디터 타임에 1회만</strong> 한다.</p>
+<pre><code>핵심 항등식:  AngleAxis(-θ, v) == AngleAxis(θ, -v)
+            → 축 방향에 부호를 "구워 넣으면(bake)" 런타임의 -θ 가 사라진다
+
+에디터 타임:  axis[i] = -(Ros2UnityQuat(RPY(anchorRPY)) × Ros2UnityVec(jointAxis)).normalized
+런타임:       localRot = AngleAxis(+θ, cachedAxis) × initRot   ← 부호 반전 없음</code></pre>
+<p><code>RCABVisualSync</code>는 3단계 우선순위로 동작한다: ① Profile 캐시(변환 0회) → ② URDF 런타임 계산 → ③ initRot 폴백. 검증된 로봇: mycobot_280 ✅, Panda ✅, UR5e ✅.</p>
+<blockquote><p>교훈: <strong>반복 계산은 컴파일 타임/에디터 타임으로 밀어낸다.</strong> 그리고 좌표 부호 같은 건 "런타임 분기"가 아니라 "데이터에 미리 구워 넣어" 분기 자체를 없앤다.</p></blockquote>
+<hr>
+<h2>5. 1종 → 21종, 그리고 재사용 원칙</h2>
+<p>이 구조 위에서 로봇이 빠르게 불어났다. myCobot 280, Panda, UR5e, xArm7, KUKA iiwa, Kinova Gen3, Doosan M0609, UR 시리즈(3e/5e/10e/16e/20/30), Sawyer, Flexiv Rizon4, ViperX300S, Cobotta, TM5-900, ABB IRB 120, FANUC CRX-10iA, Yaskawa SIA10D, Unitree Z1(SingleJaw)… <strong>21종 Pick&amp;Place</strong>.</p>
+<p>이걸 가능하게 한 건 코드가 아니라 <strong>규칙</strong>이었다.</p>
+<blockquote><p>🔴 <strong>범용 시스템 재사용 원칙</strong>: 이미 범용으로 만든 시스템이 있으면 <em>반드시</em> 그것을 쓴다. 로봇별 전용 스크립트를 새로 만들지 않는다.</p></blockquote>
+<h3>위반 사례 (2026-03-15) — 규칙은 피로 적힌다</h3>
+<p>UR5e를 붙이면서, 범용 <code>PickPlaceExpert</code>를 두고 <code>UR5eReachTarget</code>에 Reach→하강→Grasp→Place를 <strong>처음부터 다시 구현</strong>한 일이 있었다. 결과는:</p>
+<ul><li>코드 중복</li><li>ECS 잡기 미동작 (범용 경로가 아니라서)</li><li>시간 낭비</li></ul>
+<p>이 사건 이후 "검증용 스크립트에 기능을 계속 덧붙이지 말 것(scope 확장 금지)"이 명문 규칙이 됐다. <strong>추상화는 만들어 두는 것보다 지키는 게 어렵다.</strong></p>
+<hr>
+<h2>6. 3편 회고</h2>
+<ul><li><strong>로봇은 인터페이스 뒤로.</strong> <code>IRobotController</code> + <code>RobotSetupProfile</code>로 "URDF 하나면 붙는" 구조.</li><li><strong>싸우는 두 물리는 역할을 나눈다.</strong> 모터는 RCAB(PD+FK), 충돌·물체는 Havok. <code>FixedJoint</code> 대신 직접 위치 추적으로 NaN을 0으로.</li><li><strong>반복은 에디터 타임으로, 부호는 데이터로.</strong> Sign flip baking으로 런타임 좌표 변환을 0회로.</li><li><strong>재사용 원칙은 규칙으로 강제.</strong> 추상화를 깨는 건 늘 "이번 한 번만"이다.</li></ul>
+<p>여기까지가 "한 대를 잘 만드는" 단계에서 "여러 대를 같은 틀로 굴리는" 단계로의 도약이었다. <strong>4편</strong>에서는 이 21종을 무대에 올린다 — <strong>멀티로봇 동시 시연, 색깔 분류(Sorting), 로봇 간 물체 전달(Handover)</strong>, 그리고 1,001 에피소드 데이터 수집과 브라우저 데모를 안정화하는 과정이다. 그러나 그 화려한 무대 뒤에서 RCAB의 한 가지 약점이 점점 또렷해진다 — <strong>밀기(Push)</strong> 다.</p>
+<hr>
+<p><em>다음 편: <a href="04-multirobot-sorting-handover-browser-demo.html">4편 — 멀티로봇·Sorting·Handover·브라우저 시연</a></em></p>
+</article>
+<nav class="nav"><a href="02-first-robot-arm-and-rl-pipeline.html">← 2편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="04-multirobot-sorting-handover-browser-demo.html">4편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

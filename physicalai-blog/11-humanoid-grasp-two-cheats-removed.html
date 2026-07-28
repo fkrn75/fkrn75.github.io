@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11편. 휴머노이드를 세우다 — G1 선택부터 파지까지, 그리고 걷어낸 두 개의 거짓말</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="10-vla-data-generation-4gate.html">← 10편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<article>
+<h1>11편. 휴머노이드를 세우다 — G1 선택부터 파지까지, 그리고 걷어낸 두 개의 거짓말</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 로코매니퓰레이션 (작업 #39~#68, 2026-07-20 ~ 07-28) 한 줄 요약: 팔 로봇 6대를 세운 파이프라인에 <strong>다리 달린 로봇</strong>을 올렸다. 걷기는 학습 0으로 통과했지만 파지는 벽에 부딪혔고, 결국 시뮬레이터가 "되는 것처럼" 보이게 만들던 두 가지를 찾아 제거했다. 손가락이 정격의 <strong>125배</strong> 토크를 쓰고 있었고, 로봇은 테이블에서 <strong>114mm 어긋난 자리</strong>에 서서 그 간극을 테이블을 끌어당겨 메우고 있었다. 둘 다 걷어냈더니 성능이 <strong>오히려 올라갔다</strong>.</p></blockquote>
+<hr>
+<h2>1. 왜 휴머노이드였나</h2>
+<p><a href="07-phase-b-robot-lineup.html">7편</a>까지 로봇 6종을 세웠지만 전부 <strong>고정 베이스 팔</strong>이었다. 바닥에 볼트로 박힌 팔은 아무리 늘려도 "제자리에서 손을 뻗는" 문제만 푼다. Physical AI 데이터로서의 다양성에 한계가 있었다.</p>
+<p>다리 달린 로봇은 질적으로 다른 문제를 준다. <strong>베이스가 자유롭게 움직이고, 지지면이 유한하며, 팔을 뻗으면 몸 전체의 균형이 흔들린다.</strong> 데이터 생산 관점에서 이건 새 축이었다.</p>
+<h3>후보 조사 — 파이프라인이 먹을 수 있는가</h3>
+<p>2026-07-20, MuJoCo Menagerie와 공개 저장소를 훑었다. 기준은 <strong>우리 파이프라인이 그대로 삼킬 수 있는가</strong>였다. 앞선 편들에서 데인 제약이 그대로 필터가 됐다.</p>
+<table><thead><tr><th>후보</th><th>라이선스</th><th>DOF</th><th>판정</th></tr></thead><tbody><tr><td><strong>Unitree G1</strong></td><td>BSD-3</td><td>29</td><td><strong>본선 1순위</strong> — 공식 URDF+MJCF 이중 제공, variants 16종</td></tr><tr><td>Unitree H1</td><td>BSD-3</td><td>19</td><td>최저위험(DOF 최소급)</td></tr><tr><td>Booster T1 / Fourier N1 / Robotis OP3</td><td>Apache-2.0</td><td>20~23</td><td>대안</td></tr><tr><td>Berkeley Humanoid</td><td>BSD-3</td><td>12</td><td>다리만</td></tr><tr><td>~~Cassie~~</td><td>—</td><td>—</td><td><strong>회피</strong> — OBJ 메시 + <code>equality connect</code> 4개</td></tr><tr><td>~~ToddlerBot~~</td><td>—</td><td>—</td><td><strong>회피</strong> — <code>equality</code> 13개</td></tr><tr><td>~~Agility Digit~~</td><td>—</td><td>—</td><td><strong>회피</strong> — 비공개 + closed-loop</td></tr></tbody></table>
+<p>회피 사유가 전부 <strong><code>equality</code> 제약</strong>인 게 눈에 띈다. <a href="08-mycobot-4bar-gripper-closure.html">8편</a>에서 myCobot 4-bar 그리퍼로 한 달을 태운 경험이 그대로 반영됐다. 닫힌 루프는 Unity Plugin에서 답이 없다는 걸 이미 알고 있었다.</p>
+<h3>최대 미지수는 DOF가 아니라 <code>freejoint</code> 였다</h3>
+<p>조사에서 나온 결론은 명확했다.</p>
+<blockquote><p><strong>기존 6대는 전부 fixed-base 팔이다. floating base 검증 실적이 0건이다.</strong></p></blockquote>
+<p>G1을 포함한 다리 후보 전체가 <code>&lt;freejoint name="floating_base_joint"/&gt;</code> 구조인데, 우리 파이프라인은 그걸 한 번도 돌려본 적이 없었다. 공식 상반신 전용 변형도 없었다.</p>
+<p>그래서 권고는 <strong>"pelvis를 고정한 채로 시작하라"</strong>였다. 리스크를 한 번에 하나씩만 받겠다는 뜻이다.</p>
+<hr>
+<h2>2. G1 세팅 — 임포트에서 만난 세 가지 함정</h2>
+<p>권고대로 <code>g1_fixed.xml</code>을 만들었다. pelvis의 <code>freejoint</code>를 제거하고(<code>nq = nv = nu = 29</code>), keyframe qpos를 36→29로 정합시키고, 오른손목에 EE site를 추가했다. 헤드리스에서 1000스텝 안정(NaN 0, drift 0.003 rad)을 확인하고 Unity로 넘겼다.</p>
+<p>그다음 임포트에서 세 번 막혔다. 전부 <strong>Plugin 쪽 사정</strong>이었다.</p>
+<p><strong>하나 — 확장자 대소문자.</strong> <code>MjImporterWithAssets.cs</code>가 <code>".stl"</code>만 허용하고 <code>".STL"</code>을 거부했다. Menagerie 자산은 대문자였다. Windows 파일시스템은 대소문자를 무시하니 <strong>XML의 mesh 참조만 소문자로 치환</strong>하면 됐다(파일명 rename 불필요).</p>
+<p><strong>둘 — binary STL이 ASCII로 오판됐다.</strong> STL 판별은 보통 헤더가 <code>"solid "</code>로 시작하는지로 하는데, Menagerie G1의 binary STL <strong>27개</strong>가 하필 그 문자열로 시작했다. Plugin은 binary만 지원하므로 전부 튕겼다. 80바이트 헤더의 앞 5바이트를 <code>"BSTL_"</code>로 패치했다 — 헤더는 주석 영역이라 지오메트리는 그대로다.</p>
+<p><strong>셋 — <code>MjGlobalSettings</code> 중복.</strong> importer가 XML <code>&lt;option&gt;</code>을 보고 <code>MjGlobalSettings</code>를 자동 생성하는데, 씬에 미리 만들어 뒀더니 <em>"At most one MjGlobalSettings"</em> 예외가 났다. <strong>수동 생성을 하지 말고</strong> importer가 만든 것에 설정을 넣어야 했다.</p>
+<p>세 함정을 넘기고 나니 나머지는 순조로웠다. <strong>Reach 20/20 = 100%, 평균 오차 0.076cm</strong>, 2회 재현 동일. <code>ReachVerifier.cs</code>는 <strong>코드 한 줄 안 고치고 <code>G1Config</code> 교체만으로 재사용</strong>됐다 — 6대를 세우며 다듬은 범용화가 7번째에서 값을 했다.</p>
+<p>60Hz 스트리밍과 LeRobot v3.0 export까지 통과하면서 G1은 데이터 생산 라인에 정식으로 올랐다.</p>
+<hr>
+<h2>3. 걷기 — 학습 0으로 60초</h2>
+<p>이제 미뤄둔 <code>freejoint</code>를 마주할 차례였다.</p>
+<p>다행히 바퀴를 다시 만들 필요는 없었다. Unitree가 공개한 강화학습 저장소(<code>unitree_rl_gym</code>, BSD-3)에 <strong>사전학습 정책</strong>이 있었다. 우리가 할 일은 그 정책을 우리 환경에서 재생하는 것이었다.</p>
+<p>여기서 조사 단계의 예상이 하나 깨졌다.</p>
+<blockquote><p><strong>이 정책은 다리 12 DOF 전용이다.</strong> 예상했던 29 DOF가 아니다. 상체는 고정 링크로 취급된다.</p></blockquote>
+<p>즉 "휴머노이드 전신 제어 정책"이 아니라 <strong>보행 전용 하체 정책</strong>이었다. 이 사실은 나중에 로코매니퓰레이션을 설계할 때 결정적이 된다 — 걷기와 팔 동작은 애초에 <strong>다른 컨트롤러</strong>다.</p>
+<p>관절 순서를 대조해보니 actuator 12개가 <code>왼쪽 hip pitch/roll/yaw → knee → ankle pitch/roll → 오른쪽 동일</code> 순으로 <code>default_angles</code>와 정확히 일치했다. <strong>재정렬 불필요.</strong> 예상했던 매핑 지옥이 없었다.</p>
+<p>우려했던 초기 낙하도 없었다. MJCF에 <code>pelvis pos="0 0 0.793"</code>이 내장돼 있어서 <strong>qpos를 따로 주입할 필요가 없었다.</strong> 예상 실패 모드(바닥 관통, 자유낙하)가 그냥 일어나지 않았다.</p>
+<p>결과는 이랬다. <strong>학습 0, 정책 재생만으로.</strong></p>
+<table><thead><tr><th>명령 속도</th><th>생존</th><th>경로 길이</th><th>실제 속도</th><th>골반 높이 σ</th></tr></thead><tbody><tr><td>0.3 m/s</td><td>20초 무낙상</td><td>5.97m</td><td>0.299 m/s</td><td>3.1mm</td></tr><tr><td>0.5 m/s</td><td>20초 무낙상</td><td>9.47m</td><td>0.474 m/s</td><td>3.6mm</td></tr><tr><td>0.8 m/s</td><td>20초 무낙상</td><td>14.89m</td><td>0.745 m/s</td><td>4.0mm</td></tr><tr><td>0.5 m/s</td><td><strong>60초 무낙상</strong></td><td>28.67m</td><td>0.478 m/s</td><td>3.4mm</td></tr></tbody></table>
+<p>골반 높이 표준편차가 3~4mm다. 사람 걸음보다 안정적이다. 육안으로도 0.2초 간격 프레임에서 다리 교대를, 고정 카메라에서 실제 전진을 확인했다(제자리걸음이 아니라는 확인).</p>
+<p><strong>floating base가 최대 리스크라고 했는데, 걷기 자체는 하루 만에 통과했다.</strong> 진짜 벽은 다른 데 있었다.</p>
+<hr>
+<h2>4. 걷기 + 파지 = 로코매니퓰레이션, 그리고 weld 치트</h2>
+<p>걷기가 되고 파지가 되니 다음은 자명했다. <strong>걸어가서 → 멈춰서 → 집는다.</strong></p>
+<p>Unity에서 3/3 완주했다. 도달 오차 7~27mm, 들어올림 77.5~77.8mm. 영상으로 보면 그럴듯했다.</p>
+<p>그런데 파지 구간에 <strong>치트</strong>가 있었다.</p>
+<pre><code class="language-xml">&lt;equality&gt;
+  &lt;weld body1="pelvis" body2="brace_anchor" .../&gt;
+&lt;/equality&gt;</code></pre>
+<p>파지 직전에 <strong>골반을 공중의 앵커에 용접</strong>했다. 즉 파지하는 동안 로봇은 사실상 고정 베이스였다. 팔을 뻗어도 반작용이 몸에 오지 않는다.</p>
+<p>왜 그랬냐면, <strong>weld를 끄면 파지가 안 됐기 때문이다.</strong> 자유 골반에서 팔을 뻗으면 들어올린 높이가 <code>1.98mm</code>였다 — 사실상 0이다.</p>
+<p>이건 데모로는 통하지만 Physical AI 데이터로는 가치가 없다. <strong>반작용이 없는 파지는 실제 로봇에서 재현되지 않는다.</strong> 그래서 별도 트랙을 팠다.</p>
+<hr>
+<h2>5. 자유 골반의 벽 — 원인은 균형이 아니었다</h2>
+<p>"자유 골반에서 파지하려면 더 좋은 균형기가 필요하다." 이게 처음 가설이었다. 틀렸다.</p>
+<p>계측을 붙여보니 원인은 엉뚱한 데 있었다. <strong>테이블이 골반과 대퇴부를 관통한 채로 콜리전이 잡혀 있었다.</strong> 로봇이 테이블에 가까이 서면 보이지 않는 접촉이 폭발하면서 자세가 무너졌다. 균형 문제가 아니라 <strong>콜리전 아티팩트</strong>였다.</p>
+<p>해당 쌍을 <code>exclude</code>로 제외하고, 손 목표를 큐브 실제 위치로 갱신하는 <strong>closed-loop 재타겟</strong>을 붙였더니 <strong>weld 없이 lift 77.0mm를 15/15</strong>로 냈다.</p>
+<p>하지만 여기서 끝이 아니었다. 걷기 경로를 거쳐 오면 여전히 무너졌다. 두 번째 원인을 파는 데 훨씬 오래 걸렸다.</p>
+<p><strong>발목 위치 목표에 곱해지던 <code>kp 500</code>이 250Hz Nyquist 대역에서 발산하고 있었다.</strong> 눈에는 안 보이는 수치적 진동이 접촉을 끊었다 붙였다 하면서(무접촉 구간 38~44%) 마찰을 포화시켰다. 저역통과 필터(fc 20Hz)와 허리 10 DOF 재타겟으로 <strong>3/3 무낙상</strong>을 만들었다. 텔레포트도, weld도, 마찰 조작도 쓰지 않았다.</p>
+<blockquote><p><strong>여기서 얻은 감각</strong>: 휴머노이드에서 "균형이 안 잡힌다"는 증상은 거의 항상 다른 원인의 <em>결과</em>다. 균형기를 만지기 전에 접촉과 수치 안정성을 먼저 봐야 한다.</p></blockquote>
+<hr>
+<h2>6. Unity로 옮기니 결과가 매번 달랐다</h2>
+<p>헤드리스에서 정리된 걸 Unity로 이식했다. 그런데 <strong>같은 코드, 같은 설정으로 Play를 두 번 해도 결과가 갈렸다.</strong> 들어올림이 76mm일 때도, 125mm일 때도 있었다. 큐브가 얌전할 때도, 완전히 뒤집힐 때도 있었다.</p>
+<p>원인은 Plugin의 한 줄이었다.</p>
+<pre><code class="language-csharp">FindObjectsByType&lt;MjComponent&gt;(FindObjectsSortMode.None)   // MjScene.cs:142</code></pre>
+<p>Unity Plugin은 Play마다 GameObject 계층에서 MJCF를 <strong>재생성</strong>한다. 그때 루트 순서가 정렬되지 않아 매번 달라진다. 물체 순서가 바뀌면 부동소수점 <strong>합산 순서</strong>가 바뀌고, 정확히 <strong>1 ULP</strong> 차이가 생긴다. 접촉이 많은 씬에서 그게 카오스적으로 증폭된다.</p>
+<p>10번 돌려 <code>pelvis</code>/<code>box</code>/<code>table</code> 세 물체의 상대 순서를 지문으로 삼아 분류하니 <strong>6개 클래스 = 6개 고유값</strong>이었고, 같은 클래스끼리는 <strong>bit-exact</strong>였다. 순열 하나만 바꿔 1 ULP 발산을 구성적으로 재현해 인과를 확정했다.</p>
+<p>정렬 패치로 순서를 고정하자 런 간 재현성이 확보됐다. <strong>여기서부터 비로소 "개선했다"고 말할 수 있게 됐다.</strong></p>
+<h3>덤 — 오래된 오해 하나를 정정하다</h3>
+<p>프로젝트 메모에 <strong>"스크린샷 캡처가 물리를 섭동시킨다"</strong>가 있었다. 캡처를 켜면 그 스텝부터 궤적이 갈린다는 관측이었다.</p>
+<p>다시 재보니 <strong>오독이었다.</strong></p>
+<pre><code>구 체크섬 로깅 시작 스텝 : 6712   (ARM 진입 이후만 기록)
+캡처 태그 03_settled     : 6712</code></pre>
+<p>같은 숫자였다. "캡처한 스텝부터 발산"이 아니라 <strong>"로그의 첫 줄부터 이미 달랐다"</strong>였다. 진짜 발산은 훨씬 앞(step 98)에서 루트 순열 때문에 시작돼 있었다.</p>
+<p>로깅 범위를 걷기 시작까지 넓혀 다시 재니 <strong>캡처 ON 2런이 11,863행 전 구간 bit-exact</strong>였다. 캡처는 무죄였다.</p>
+<blockquote><p>범위를 넓히려면 로거부터 고쳐야 했다. 기존 로거는 매 물리스텝 <code>List&lt;string&gt;</code>에 문자열을 만들어 넣었는데, 그 GC 압력이 프레임 시간을 바꿔 <strong>계측기가 계측 대상을 오염시키고</strong> 있었다. 사전할당 구조체 배열로 바꿔 기록 시점엔 값만 복사하게 했다.</p></blockquote>
+<hr>
+<h2>7. 첫 번째 거짓말 — 사라진 토크 제한 43건</h2>
+<p>재현성이 잡히자 본론으로 갔다. export된 MJCF에서 이상한 걸 봤다.</p>
+<pre><code class="language-xml">forcelimited="false"   × 43
+forcerange="0 0"       × 43</code></pre>
+<p><strong>토크 제한이 하나도 없었다.</strong> 원본 모델에는 43개가 멀쩡히 있었다.</p>
+<pre><code class="language-xml">actuatorfrcrange="-88 88"     &lt;!-- 고관절 --&gt;
+actuatorfrcrange="-139 139"   &lt;!-- 무릎 --&gt;
+actuatorfrcrange="-5 5"       &lt;!-- 손목 --&gt;
+actuatorfrcrange="-1.4 1.4"   &lt;!-- 손가락 --&gt;</code></pre>
+<p>원인은 <strong>속성 이름의 불일치</strong>였다. 원본은 힘 제한을 <strong>joint의 <code>actuatorfrcrange</code></strong>로 주는데, Unity Plugin의 <code>MjJointSettings</code>에는 그 속성이 아예 없다. Plugin이 읽는 것은 <strong>actuator의 <code>forcerange</code></strong>인데 원본에는 그 이름이 0건이다. 임포트할 때 43건이 <strong>조용히 버려졌다.</strong></p>
+<p>상체 서보의 출력 상한은 <code>0.35 rad × kp 500 = 175 Nm</code>다.</p>
+<table><thead><tr><th></th><th>정격</th><th>실제 사용 가능</th><th>배율</th></tr></thead><tbody><tr><td>손가락</td><td>±1.4 Nm</td><td>175 Nm</td><td><strong>125배</strong></td></tr><tr><td>손목</td><td>±5 Nm</td><td>175 Nm</td><td>35배</td></tr></tbody></table>
+<p><strong>그때까지의 모든 파지 수치는 손가락이 정격의 125배 힘을 쓸 수 있는 세계에서 나온 것</strong>이었다.</p>
+<h3>고치는 법 — Plugin을 패치하지 않고</h3>
+<p>두 속성은 의미가 다르지만(전자는 joint에 걸리는 액추에이터 힘의 합, 후자는 액추에이터 개별 출력) 두 조건이 성립하면 등가다.</p>
+<ol><li>joint당 액추에이터가 정확히 1개 — <strong>43:43, 미대응 0건</strong></li><li><code>gear</code>가 전부 1 — export에서 <strong>43개 모두 <code>gear="1"</code></strong> 확인</li></ol>
+<p>그래서 원본 XML을 파싱해 <code>MjActuator.ForceRange</code>에 주입하는 Editor 메뉴를 만들었다. Plugin 수정도, 원본 XML 수정도 없다.</p>
+<blockquote><p><strong>함정</strong>: <code>MjActuator</code>가 붙은 GameObject 이름이 joint GameObject와 <strong>43건 전부 중복</strong>이었다. 이름으로 찾으면 엉뚱한 컴포넌트를 잡는다. <code>MjActuator</code> 타입에서 출발해 <code>act.Joint</code> 참조로 역추적해야 한다.</p></blockquote>
+<h3>그리고 파지가 무너졌다</h3>
+<table><thead><tr><th></th><th>무제한 토크</th><th>정격 토크</th></tr></thead><tbody><tr><td><code>lift_max_mm</code></td><td>76.51</td><td>35.76</td></tr><tr><td><code>cube_z_end_mm</code></td><td>69.98</td><td><strong>5.36</strong></td></tr><tr><td><code>z_end / z_max</code></td><td>0.915</td><td><strong>0.15</strong></td></tr><tr><td><code>cube_max_tilt</code></td><td>147.9°</td><td><strong>178.9°</strong></td></tr></tbody></table>
+<p><code>z_end/z_max</code>는 "들어 올린 높이를 끝까지 유지했는가"를 본다. 0.915는 파지, 0.15는 <strong>텀블</strong>(쳐맞아 튄 뒤 낙하)이다.</p>
+<p><strong>회귀가 아니다.</strong> 원래 안 되던 것이 드러났을 뿐이다. 여기가 진짜 출발선이었다.</p>
+<p>흥미로운 건 <strong>걷기는 오히려 좋아졌다</strong>는 점이다. 정지 시 yaw 오차가 23.2° → 3.7°로 6.3배 개선됐다. 무제한 토크가 보행을 불안정하게 만들고 있었다.</p>
+<hr>
+<h2>8. 두 번째 거짓말 — 114mm</h2>
+<p>파지 직전에 이런 일이 벌어지고 있었다.</p>
+<pre><code class="language-csharp">tableMj = pelvis + R(pelvisQuat) · TableOff;   // 테이블을 골반 기준으로 재배치</code></pre>
+<p><strong>테이블 위치를 로봇 골반에서 파생시켜 매번 다시 놓고 있었다.</strong> 화면에서는 테이블이 툭 튀어 보인다. 상수 두 개를 나란히 놓으면 이유가 보인다.</p>
+<pre><code class="language-csharp">public float goalX = 2.5f;                          // 로봇 정지 목표
+static readonly double[] TableOff = { 0.02, ... };  // 골반→테이블 오프셋</code></pre>
+<p>로봇이 목표에 정확히 서면 테이블은 <code>2.5 + 0.02 = 2.52</code>에 놓인다. 그런데 <strong>씬의 테이블은 <code>2.634</code>에 있었다.</strong></p>
+<pre><code>차이 = 114.0 mm  (순수 x축)</code></pre>
+<p>두 값이 <strong>서로를 모른 채</strong> 각자 하드코딩돼 있었고, 그 간극을 파지 직전에 테이블을 끌어와 메우고 있었다.</p>
+<h3>직관과 반대였다</h3>
+<p>"정지 정확도를 높이면 순간이동이 줄 것"이라고 생각했다. <strong>정확히 반대였다.</strong></p>
+<table><thead><tr><th>골반 yaw 오차</th><th>순간이동</th></tr></thead><tbody><tr><td>23.194°</td><td>80.9mm</td></tr><tr><td>3.677°</td><td><strong>167.0mm</strong></td></tr><tr><td>0° (이상적)</td><td>114.0mm</td></tr></tbody></table>
+<p><strong>로봇이 똑바로 설수록 커진다.</strong> 큰 yaw 오차가 우연히 그 벡터를 일부 상쇄하고 있었을 뿐이다. 예측과 실측이 1.5~5.1mm 오차로 맞아떨어져 모델이 옳다는 걸 확인했다.</p>
+<p>즉 정지 정확도 문제가 아니라 <strong>로봇을 처음부터 틀린 자리에 세우고 있던 문제</strong>였다.</p>
+<h3>헤드리스에는 왜 없었나</h3>
+<pre><code class="language-python"># 헤드리스: 골반을 goal 에 놓고, 테이블을 거기서 파생시킨 뒤 시작한다
+place_fixture(args.goal_x, args.goal_y, 0.793, 0.0)</code></pre>
+<p><strong>헤드리스는 테이블 위치를 goal에서 유도한다.</strong> 시작부터 정합이니 "순간이동"이라는 개념 자체가 없다. Unity만 테이블이 씬에 독립 배치돼 있어서 어긋났다.</p>
+<h3>꼼수와 해결의 갈림길</h3>
+<ul><li><strong>(A)</strong> 씬 테이블을 <code>2.52</code>로 옮긴다 — 쉽지만 <strong>테이블은 환경에 놓인 물체</strong>다. 로봇이 못 가니까 테이블을 옮기는 건 본말전도다.</li><li><strong>(B)</strong> <code>goalX</code>를 <code>2.614</code>로 바꾼다 — 또 하나의 하드코딩. 같은 실수의 반복이다.</li><li><strong>(C)</strong> 재배치 자체를 없앤다 — 씬 배치가 진실이고, 로봇이 거기로 간다.</li></ul>
+<p><strong>(C)로 갔다.</strong></p>
+<pre><code class="language-csharp">_goalX = _tableNominalMj.x - TableOff[0];   // 하드코딩 제거
+_goalY = _tableNominalMj.y - TableOff[1];   // 씬 배치가 진실</code></pre>
+<p>두 값이 서로 모르던 게 원인이었으니, <strong>하나를 다른 하나에서 파생시켜 구조적으로 어긋날 수 없게</strong> 만들었다. 재배치 코드는 삭제하고, 큐브는 시작할 때 테이블 기준으로 한 번만 놓는다. 로봇이 걸어오는 20초 동안 중력으로 안정화된다.</p>
+<p>남는 도착 오차는 <strong>5절에서 만든 closed-loop 재타겟</strong>이 흡수한다. 접근·파지 구간에서 큐브의 실제 위치를 보고 손 목표를 계산하므로, 큐브가 어디 있든 손이 찾아간다. 자유 골반 트랙에서 만든 장치가 여기서 회수됐다.</p>
+<hr>
+<h2>9. 결과 — 치트 두 개를 걷어냈는데 성능이 올라갔다</h2>
+<p>같은 컴파일 세션에서 토글만 바꿔 A/B를 했다(<strong>서로 다른 컴파일에서 나온 수치는 비교하면 안 된다</strong> — 여러 번 데인 규칙이다).</p>
+<table><thead><tr><th>지표</th><th>재배치 ON</th><th>재배치 OFF</th></tr></thead><tbody><tr><td>테이블 순간이동</td><td>167.0mm</td><td><strong>0.0mm</strong></td></tr><tr><td><code>lift_max_mm</code></td><td>35.76</td><td><strong>85.46</strong></td></tr><tr><td><code>cube_z_end_mm</code></td><td>5.36</td><td><strong>84.26</strong></td></tr><tr><td><strong><code>z_end / z_max</code></strong></td><td>0.15 (텀블)</td><td><strong>0.986 (파지)</strong></td></tr><tr><td><code>cube_max_tilt</code></td><td>178.9°</td><td><strong>32.6°</strong></td></tr><tr><td>정지 오차 dx/dy</td><td>−51.3 / +75.9mm</td><td><strong>−13.7 / −9.3mm</strong></td></tr></tbody></table>
+<p><strong>정격 토크에서</strong> 나온 수치다. 무제한 토크 시절의 최고 기록(<code>lift 76.51</code>)을 정격으로 넘었다. 재현성도 확인했다 — 두 런의 qpos 체크섬이 <strong>11,988행 bit-exact</strong>였다.</p>
+<p>아래가 실제 Play 녹화다. 걸어가서 → 멈추고 → 집어 올리는 한 사이클이 끊김 없이 이어진다. <strong>중간에 테이블이 튀지 않는다</strong> — 이 글의 8절이 그것에 관한 이야기다.</p>
+<p><figure><video controls playsinline preload="metadata" src="assets/11/demo-locomanip.mp4"></video><figcaption>걷기 → 정지 → 파지 한 사이클 (26초). 정격 토크, 재배치 없음, weld 없음</figcaption></figure></p>
+<p><figure><img src="assets/11/01-start.jpg" alt="시작 — 로봇은 멀리, 큐브는 테이블 위에 놓여 있다. 이제 테이블은 환경에 고정된 물체다" loading="lazy"><figcaption>시작 — 로봇은 멀리, 큐브는 테이블 위에 놓여 있다. 이제 테이블은 환경에 고정된 물체다</figcaption></figure></p>
+<p><figure><img src="assets/11/02-arrived.jpg" alt="걸어와서 테이블 앞에 선다. 목표 좌표는 씬 테이블 위치에서 유도된다" loading="lazy"><figcaption>걸어와서 테이블 앞에 선다. 목표 좌표는 씬 테이블 위치에서 유도된다</figcaption></figure></p>
+<p><figure><img src="assets/11/03-grip.jpg" alt="파지 — 손가락이 정격 ±1.4Nm 안에서 큐브를 문다" loading="lazy"><figcaption>파지 — 손가락이 정격 ±1.4Nm 안에서 큐브를 문다</figcaption></figure></p>
+<p><figure><img src="assets/11/04-lifted.jpg" alt="들어올림 — 큐브가 테이블에서 떨어져 유지된다. z_end/z_max = 0.986" loading="lazy"><figcaption>들어올림 — 큐브가 테이블에서 떨어져 유지된다. z_end/z_max = 0.986</figcaption></figure></p>
+<hr>
+<h2>10. 배운 것</h2>
+<p><strong>리스크는 예상한 곳에 없었다.</strong> 조사 단계에서 최대 미지수로 꼽은 <code>freejoint</code>(걷기)는 하루 만에 통과했다. 정작 발목을 잡은 건 콜리전 아티팩트, 250Hz 수치 발산, 임포트에서 사라진 속성, 서로 모르는 두 상수였다. <strong>사전 리스크 평가는 조사할 대상을 정해주지, 실제 난이도를 알려주지 않는다.</strong></p>
+<p><strong>성능이 좋아 보이면 왜 좋은지 물어야 한다.</strong> 며칠간 게인을 만졌지만 거의 안 움직였다. 당연했다 — 문제는 게인이 닿는 곳에 없었다.</p>
+<p><strong>증상과 원인을 혼동하지 말 것.</strong> "테이블이 순간이동한다"는 증상이었고, 원인은 "로봇이 틀린 자리에 서 있다"였다. 증상을 지우려고 테이블을 옮겼다면 로봇은 여전히 큐브에서 어긋난 곳에서 팔을 뻗었을 것이고, 그걸 보상하느라 비물리적 토크가 계속 필요했을 것이다. <strong>두 거짓말은 사실 하나의 뿌리였다.</strong></p>
+<p><strong>같은 값이 두 곳에 있으면 언젠가 어긋난다.</strong> 고치는 방법은 둘을 맞추는 게 아니라 <strong>하나를 다른 하나에서 파생시켜 맞출 필요를 없애는 것</strong>이다.</p>
+<p><strong>직관은 방향까지 틀릴 수 있다.</strong> "똑바로 설수록 순간이동이 줄 것"이라는 예상은 정확히 반대였다. 실측이 아니었다면 정지 정확도를 높이는 데 시간을 더 썼을 것이고, 그럴수록 증상은 악화됐을 것이다.</p>
+<p><strong>계측기부터 의심할 것.</strong> "캡처가 물리를 바꾼다"는 오래된 메모는 틀렸고, 그 오해의 출처는 로그의 시작점이었다. 로거 자체가 프레임 시간을 바꾸고 있던 것도 같은 부류다.</p>
+<p><strong>범용화는 7번째에서 값을 한다.</strong> <code>ReachVerifier</code>도 <code>MujocoPoseStreamer</code>도 코드 수정 없이 설정 교체만으로 G1에 붙었다. 6대를 세우며 참았던 일반화가 다리 달린 로봇에서 회수됐다.</p>
+<hr>
+<h2>11. 남은 것</h2>
+<p>정직하게 적어둔다.</p>
+<ul><li><strong>조건 하나, n=2다.</strong> 검증은 큐브 격자의 한 모서리(<code>dx−5, dy−5</code>)에서만 했다. 격자 전반의 강건성은 미해결이다.</li><li><strong>정지 정확도가 왜 같이 좋아졌는지 설명하지 못한다.</strong> 목표가 114mm 멀어졌는데 도착 오차가 −51/+76mm에서 −14/−9mm로 줄었다. 제동 거리와의 상호작용으로 보이지만 검증 전이다.</li><li><strong>루트 순서 정렬 패치는 이 저장소 밖에 있다.</strong> Plugin 패키지를 갱신하면 날아가고, 런마다 결과가 갈리는 상태로 돌아간다.</li><li><strong>걷기 정책은 여전히 다리 12 DOF 전용이다.</strong> 상체는 별도 컨트롤러가 맡고 있고, 둘은 서로를 모른다. 전신 협응은 다음 문제다.</li></ul>
+<p>다음은 격자 전반의 강건성이다. 한 조건에서 되는 것과 여러 조건에서 되는 것은 다른 문제다.</p>
+</article>
+<nav class="nav"><a href="10-vla-data-generation-4gate.html">← 10편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>
