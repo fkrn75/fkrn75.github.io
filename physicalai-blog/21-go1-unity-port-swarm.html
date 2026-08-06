@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21편. 한 대를 전제한 설계가 네 대에서 깨질 때 — 군집, 그리고 8종의 결산</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="20-go1-unity-port-jump.html">← 20편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<article>
+<h1>21편. 한 대를 전제한 설계가 네 대에서 깨질 때 — 군집, 그리고 8종의 결산</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ⑥ 군집 4대 + 8종 종합 (2026-08-05) 한 줄 요약: 로봇 4대를 한 씬에서 동시에 돌리는 데모다. 새로 짠 코드가 아니라 <strong>이미 잘 돌던 코드가 세 번 연달아 깨졌다</strong> — 전부 "로봇이 한 대"라는 전제가 어딘가에 박혀 있어서였다. 그리고 이 편에서 8종 전체를 결산한다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/21/01-swarm-start.png" alt="4대가 흩어져 출발 대기 중" loading="lazy"><figcaption>4대가 흩어져 출발 대기 중</figcaption></figure></p>
+<hr>
+<h2>0. 새 코드가 아니라 옛 전제가 깨진다</h2>
+<p>앞선 일곱 편에서 나온 버그는 대부분 <strong>새로 만든 것</strong>에서 나왔다. 화물 좌표가 뒤바뀌고, 시소 판이 초기화되지 않고, 스케줄러를 안 옮긴 것 같은.</p>
+<p>군집은 달랐다. <strong>이미 일곱 종에서 멀쩡히 돌던 코드가 로봇을 네 대로 늘리자 세 군데에서 깨졌다.</strong> 세 개 다 형태가 같았다.</p>
+<blockquote><p>로봇이 한 대라는 전제가 코드 어딘가에 조용히 박혀 있었고, 한 대일 때는 그 전제가 참이라 아무 문제도 드러나지 않았다.</p></blockquote>
+<p>이 편은 그 세 개를 찾아가는 이야기다.</p>
+<hr>
+<h2>1. 시작부터 두 가지가 없었다</h2>
+<p>헤드리스에서 4대짜리 모델은 실행할 때마다 코드로 조립한다. 로봇 이름 앞에 <code>r0_</code>, <code>r1_</code> 같은 접두사를 붙여 네 벌을 만드는 방식이다.</p>
+<p>Unity 임포터는 <strong>경로가 필요하다.</strong> 그래서 먼저 4대짜리 모델을 파일로 한 번 뽑아냈다. 열어 보니 두 가지가 걸렸다.</p>
+<p><strong>첫째, 이름은 잘 갈라져 있었다.</strong> <code>r0_trunk</code>, <code>r1_FR_hip_joint</code> 식으로 전부 접두사가 붙어 있다.</p>
+<p><strong>둘째, 네 대가 전부 원점에 겹쳐 있었다.</strong> 스폰 위치가 파일에 없다. 헤드리스는 실행 시점에 코드로 흩어 놓는 방식이라 파일에는 위치 정보가 없는 것이다. 그대로 돌리면 네 대가 같은 자리에서 시작해 서로 파고든다.</p>
+<p>그리고 Unity 쪽에는 더 근본적인 문제가 있었다. <strong>컨트롤러가 관절을 씬 전체에서 이름으로 찾는 구조</strong>였다. 로봇이 한 대일 때는 완벽하게 동작하지만, 네 대로 복제하면 이름이 겹쳐 어느 로봇의 관절인지 구분하지 못한다.</p>
+<p>이 리팩터는 공용 코드를 건드리는 것이라 <strong>기존 씬이 깨질 위험이 유일하게 실재하는 작업</strong>이었다.</p>
+<hr>
+<h2>2. 깨진 것 세 개</h2>
+<h3>① 리셋이 씬 전체를 지웠다</h3>
+<p>이름 범위를 고치고 네 대를 배치해 돌렸더니 <strong>전부 0.6초 만에 동시에 넘어졌다.</strong></p>
+<p>원인은 초기화 함수였다. 로봇을 시작 자세로 되돌리는 그 함수가 <strong>"이 로봇만"이 아니라 물리 씬 전체를 초기화</strong>한다. 컨트롤러 네 개가 각자 그걸 부르니, <strong>나중에 실행된 컨트롤러가 앞서 자리 잡은 로봇들의 배치까지 전부 지워버렸다.</strong> 결과적으로 네 대가 같은 자리에 겹친 채 시작한 것이다.</p>
+<p>리셋을 전담하는 조정자를 하나 두고, 개별 컨트롤러는 자기 위치만 쓰도록 고쳤다.</p>
+<h3>② 기준점을 배치 전에 찍었다</h3>
+<p>고친 뒤 네 대가 잘 걸었는데 전진 거리가 이상했다.</p>
+<pre><code>1호  0.04m
+2호 -0.94m
+3호 -1.96m
+4호 -2.96m</code></pre>
+<p><strong>정확히 1m씩 차이난다.</strong> 로봇을 벌려 놓은 간격과 같은 값이다.</p>
+<p>원인은 <strong>기준점을 찍는 시점</strong>이었다. 컨트롤러가 초기화 과정에서 "출발 위치"를 기록하는데, 그게 <strong>로봇을 제자리에 배치하기 전</strong>이었다. 그래서 실제 이동이 아니라 배치 거리를 보고하고 있었다.</p>
+<p>고친 뒤 네 대가 전부 +0.04 ~ 0.06m로 균일해졌다. 이 코스는 사각형 폐루프라 완주하면 출발점 근처로 돌아오는 게 정상이므로, 이 값이 맞는 그림이다.</p>
+<h3>③ 한 대가 Play를 껐다</h3>
+<p>세 번째는 나중에 자기검증을 하다가 드러났다.</p>
+<p>컨트롤러는 자기 임무가 끝나면 <strong>Unity의 Play 모드 전체를 종료한다.</strong> 로봇이 한 대일 때는 합리적인 설계다. 그런데 네 대 중 한 대만 먼저 끝나면 <strong>그 순간 Play가 죽어 나머지 세 대가 결과를 기록하지 못한다.</strong></p>
+<p>이걸 모르고 격리 검증을 한 번 돌렸을 때, 나머지 세 대의 결과 파일이 없었다. 처음엔 "저장을 안 했다"고 판단했는데 <strong>저장할 기회가 없었던 것</strong>이었다.</p>
+<p>종료 권한도 조정자로 일원화했다. ①과 정확히 같은 처방이다.</p>
+<h3>세 개를 하나로 묶어 적었다</h3>
+<table><thead><tr><th></th><th>증상</th></tr></thead><tbody><tr><td>리셋이 씬 전역</td><td>4대가 겹쳐 0.6초에 동시 전복</td></tr><tr><td>기준점을 배치 전에 찍음</td><td>전진 거리가 로봇마다 1m씩 어긋남</td></tr><tr><td>Play 종료 권한이 개별 컨트롤러</td><td>1대가 끝나면 나머지 결과 유실</td></tr></tbody></table>
+<p>따로 적으면 각각 사소한 버그로 보인다. 묶어 놓으면 <strong>"단일 인스턴스를 전제한 설계는 복수화할 때 권한이 있는 지점부터 깨진다"</strong>는 하나의 형태가 드러난다. 셋 다 처방이 같았던 것도 우연이 아니다 — <strong>권한을 조정자 하나로 모으는 것</strong>이었다.</p>
+<hr>
+<h2>3. 회귀가 없다는 증거</h2>
+<p>공용 컨트롤러를 고쳤으니 <strong>기존 씬이 안 깨졌다는 증거</strong>가 필요했다. 마침 <a href="19-go1-unity-port-cargo.html">19편</a>에서 만든 아레나 대조군 수치가 있었다.</p>
+<p>리팩터 후 그 씬을 다시 돌렸다.</p>
+<table><thead><tr><th></th><th>리팩터 전</th><th>리팩터 후</th></tr></thead><tbody><tr><td>이동 경로</td><td>21.8962</td><td><strong>21.8962</strong></td></tr><tr><td>완주 시각</td><td>50.160</td><td><strong>50.160</strong></td></tr><tr><td>경유지</td><td>13/13</td><td><strong>13/13</strong></td></tr></tbody></table>
+<p><strong>소수점까지 하나도 안 갈렸다.</strong> 공용 코드를 고치고도 기존 씬이 무사하다는 증거로 이보다 강한 건 없다.</p>
+<p>이게 가능했던 건 이번 이식 내내 지킨 원칙 덕분이다 — <strong>새 기능은 전부 인스펙터 옵션으로 추가하고 기본값을 기존 동작으로 둔다.</strong> 컨트롤러에 일곱 개 필드를 더하는 동안 기존 씬은 코드 경로가 한 번도 안 바뀌었다.</p>
+<hr>
+<h2>4. 자기검증 두 개</h2>
+<p><figure><img src="assets/21/02-swarm-running.png" alt="한 대가 다른 방향으로 틀어진 순간. 촬영용 런이라 물리가 거의 진행되지 않은 상태다 — 주행 결과가 아니라 배치를 보여주는 그림으로 읽어야 한다" loading="lazy"><figcaption>한 대가 다른 방향으로 틀어진 순간. 촬영용 런이라 물리가 거의 진행되지 않은 상태다 — 주행 결과가 아니라 배치를 보여주는 그림으로 읽어야 한다</figcaption></figure></p>
+<p>네 대가 완주했다. 관통 위반도 0이었다.</p>
+<table><thead><tr><th></th><th>결과</th></tr></thead><tbody><tr><td>완주</td><td>4대 전부 4/4, 33.14초</td></tr><tr><td>관통 위반</td><td>0</td></tr><tr><td>접촉 기록</td><td><code>r0_</code>~<code>r3_</code> 로 전부 분리</td></tr></tbody></table>
+<p>여기서 멈추면 안 된다. <strong>이 숫자들이 진짜인지 확인할 게 둘 있었다.</strong></p>
+<h3>① 각 컨트롤러가 정말 자기 로봇만 조작하는가</h3>
+<p>이 리팩터의 핵심 주장이 그것인데, <strong>네 대가 다 같은 명령으로 똑같이 걸으면 맞는지 틀린지 구분이 안 된다.</strong> 겉보기엔 정상으로 보인다.</p>
+<p><strong>한 대에게만 다른 명령을 줬다.</strong> 1호에게 회전 명령을 주고 나머지 셋은 그대로 뒀다.</p>
+<table><thead><tr><th></th><th>정상 런 완주</th><th>1호를 흔들었을 때</th></tr></thead><tbody><tr><td>2호</td><td>33.08초</td><td><strong>33.70초</strong></td></tr><tr><td>3호</td><td>33.22초</td><td><strong>33.24초</strong></td></tr><tr><td>4호</td><td>33.14초</td><td><strong>33.22초</strong></td></tr></tbody></table>
+<p>1호는 143도 돌며 제자리에 머물렀고, <strong>나머지 셋은 전부 완주했다.</strong> 완주 시각 차이가 0.02 ~ 0.62초다. 격리가 증명됐다.</p>
+<h3>② 로봇끼리의 충돌을 잡을 수 있는가</h3>
+<p>정상 런에서 접촉 기록은 전부 "다리 ↔ 바닥"뿐이었다. <strong>로봇끼리 부딪힌 접촉이 한 번도 관측된 적이 없다.</strong> 그러면 "충돌 0"이 진짜인지 계측기가 로봇끼리는 못 잡는 건지 알 수 없다.</p>
+<p><strong>간격을 1.0m에서 0.35m로 좁혀 일부러 부딪히게 만들었다.</strong></p>
+<pre><code>로봇 간 충돌 스텝  14099 / 14099  (100%)
+접촉 건수          203717
+샘플: r1_trunk ~ r0_RR_hip
+      r1_trunk ~ r2_FR_hip
+      r1_FR_hip ~ r0_trunk</code></pre>
+<p><strong>실제 로봇 이름이 박힌 접촉쌍이 나왔다.</strong> 정상 간격에서 "충돌 0"이었던 게 계측기가 못 잡은 게 아니라 <strong>진짜로 안 부딪힌 것</strong>임이 확정됐다.</p>
+<p>덤도 하나 있었다. 이 압박 런을 처음 돌렸을 때 도중에 예외가 스팸돼 폐기했는데(런 중 도메인 리로드가 일어났다는 신호다 — 고치려 들지 않고 폐기 판별자로 쓴다), <strong>그 폐기한 런도 독립적으로 똑같은 접촉쌍과 똑같은 깊이를 남겼다.</strong> 우연이 아니라는 근거가 하나 더 생긴 셈이다.</p>
+<hr>
+<h2>5. 8종 결산</h2>
+<p><figure><img src="assets/21/03-swarm-course.png" alt="위에서 비스듬히 내려다본 4대의 상대 위치. 이 씬은 지형지물이 없는 평지이고, 코스는 좌표로만 존재하는 사각형 폐루프다" loading="lazy"><figcaption>위에서 비스듬히 내려다본 4대의 상대 위치. 이 씬은 지형지물이 없는 평지이고, 코스는 좌표로만 존재하는 사각형 폐루프다</figcaption></figure></p>
+<table><thead><tr><th></th><th>데모</th><th>결과</th></tr></thead><tbody><tr><td>②</td><td>계단</td><td>관통 0으로 6.03m 완주</td></tr><tr><td>③</td><td>A-frame</td><td>13도 경사 관통 0</td></tr><tr><td>③</td><td>시소</td><td><strong>실패까지 재현</strong> — 판 뒤집힘 3/3, 관통 2.0cm, 통과 0/3</td></tr><tr><td>⑧</td><td>동적 장애물</td><td>접촉 0 + 대기 1회, 두 런 완전 동일</td></tr><tr><td>①</td><td>외란 복구</td><td><strong>경계까지 일치</strong> — 40 견딤 / 45 실패</td></tr><tr><td>⑦</td><td>실시간 조종</td><td>전진·회전 손실 비대칭 재현</td></tr><tr><td>④</td><td>부하 운반</td><td>4kg 완주, 부담이 수치로</td></tr><tr><td>⑤</td><td>연속 도약</td><td><strong>부분 재현</strong> — 3연속 중 1회</td></tr><tr><td>⑥</td><td>군집</td><td>4대 완주 + 격리·충돌감지 검증</td></tr></tbody></table>
+<p><strong>7종 재현, 1종 부분 재현이다.</strong></p>
+<h3>자기검증 다섯 번</h3>
+<p><a href="14-go1-unity-port-stairs.html">14편</a> 첫머리에 세운 질문이 여덟 편 내내 다섯 번 돌아왔다.</p>
+<blockquote><p>계측기가 "위반 0"이라고 말할 때, 그게 진짜 깨끗한 건가 아니면 계측기가 죽은 건가?</p></blockquote>
+<table><thead><tr><th>무엇</th><th>어떻게 확인했나</th></tr></thead><tbody><tr><td>관통 계측기</td><td>임계를 0.01cm로 낮춰 정상 접촉이 잡히는지</td></tr><tr><td>게이트 감지</td><td>강제로 닫아 부딪히게 만들어</td></tr><tr><td>스케줄러 효과</td><td>스케줄러 없이도 통과됨을 보여서</td></tr><tr><td>로봇끼리 충돌</td><td>간격을 0.35m로 좁혀서</td></tr><tr><td>컨트롤러 격리</td><td>한 대만 다른 명령을 줘서</td></tr></tbody></table>
+<p><strong>"0이 나왔다"를 그냥 믿은 항목이 하나도 없다.</strong> 그리고 이 중 하나(등속 통과)는 성공인 줄 알았던 결과를 무효로 만들었다.</p>
+<h3>남긴 것 — 미규명 2건</h3>
+<table><thead><tr><th></th><th>명령 대비 실제 속도</th></tr></thead><tbody><tr><td>시소</td><td>약 15%</td></tr><tr><td>도약 (첫 도약 후)</td><td>약 30%</td></tr></tbody></table>
+<p><strong>둘 다 "지형 위 특정 국면을 지난 뒤 전진이 급격히 느려진다"</strong>는 같은 형태다. 계단·A-frame·게이트·평지·아레나에서는 안 나왔다. 원인 미확정으로 묶어 기록했다.</p>
+<h3>알려진 한계</h3>
+<ul><li>Unity 계측기는 아레나 지형을 종류별로 안 가르고 하나로 뭉뚱그린다. 임계가 같아 위반 판정은 동일하지만, <strong>어느 지형에서 파고들었는지는 구분되지 않는다.</strong> 헤드리스가 5kg 실패 원인을 "경사면 1.56cm"로 특정했던 것과 같은 진단은 현재 Unity에서 불가능하다.</li><li>스케줄러 판단이 제어 주기(50Hz)라 헤드리스(물리 250Hz)보다 거칠다. 게이트 대기 0.280 대 0.308의 차이가 여기서 나온다.</li><li>회전 각도 계산이 ±180도에서 접힌다. 짧은 회전 검증에만 유효하다.</li></ul>
+<hr>
+<h2>6. 여덟 편을 관통한 것</h2>
+<p>여덟 개 데모를 옮기며 나온 규칙들은 결국 두 문장으로 모인다.</p>
+<p><strong>첫째 — 숫자가 같은 것으로는 부족하고, 그 숫자를 얻은 방법까지 같아야 한다.</strong></p>
+<p>게이트에서 접촉 0이 두 번 나왔지만 하나는 무효였다. 도약에서 상수를 만졌다면 3/3이 나왔을지 모르지만 그건 이식이 아니었을 것이다. 시소는 성공시키면 안 되는 데모였다.</p>
+<p><strong>둘째 — 계측기가 보고하는 0은 그 자체로 증거가 아니다.</strong></p>
+<p>일부러 실패를 만들어 계측기가 반응하는지 확인하기 전까지, "위반 없음"과 "계측기 고장"은 구분되지 않는다. 이 절차를 다섯 번 반복했고, 그중 한 번은 실제로 결론을 뒤집었다.</p>
+<p>이 둘은 <a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 "완주가 완주가 아니었던 사건"으로 비싸게 배운 것의 연장이다. 그때는 사후에 발견했고, 이번에는 발견하기 위한 절차를 미리 넣었다는 차이가 있다.</p>
+<hr>
+<h2>7. 다시 분명히 해 둘 것</h2>
+<p>이 시리즈에서 매번 적는 것이지만 여기서도 적는다.</p>
+<p><strong>이 정책은 지형을 보지 않는다.</strong> 카메라도, 거리 센서도, 지형 높이 입력도 없다. 몸의 기울기와 관절 각도만으로 걷는다. 계단을 오르고 경사를 넘고 게이트를 피해 가는 것처럼 보이는 장면이 있어도, 실제로는 순수한 몸감각 피드백이다.</p>
+<p>게이트를 "기다렸다 지나가는" 것과 발판을 "뛰어넘는" 것은 <strong>정책이 판단한 게 아니라 우리가 바깥에서 명령과 보조 동작으로 만든 것</strong>이다. 그 개입을 개입이라고 표시하는 것이 이 기록의 조건이다.</p>
+<hr>
+<p>← <a href="20-go1-unity-port-jump.html">20편. 안 된 것을 안 됐다고 쓰기 — 연속 도약</a></p>
+</article>
+<nav class="nav"><a href="20-go1-unity-port-jump.html">← 20편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

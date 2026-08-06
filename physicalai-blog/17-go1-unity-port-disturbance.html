@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>17편. 경계까지 맞은 날 — 외란 복구</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="16-go1-unity-port-dynamic-gate.html">← 16편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="18-go1-unity-port-teleop.html">18편 →</a></nav>
+<article>
+<h1>17편. 경계까지 맞은 날 — 외란 복구</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ① 외란 복구 (2026-08-05) 한 줄 요약: 걷고 있는 로봇을 옆에서 밀어 넘어뜨리는 데모다. 8종 중 <strong>대조가 가장 촘촘하게 맞았다</strong> — 속도 변화가 소수점 둘째 자리까지 붙었고, 로봇 질량이 소수점 넷째 자리까지 일치했다. 그리고 <strong>버티는 지점뿐 아니라 무너지는 지점까지 같은 자리</strong>에 있었다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/17/01-before-impulse.png" alt="충격 전. 평지를 정상 보행 중이다" loading="lazy"><figcaption>충격 전. 평지를 정상 보행 중이다</figcaption></figure></p>
+<hr>
+<h2>0. "40에서 견뎠다"는 "40이 한계다"가 아니다</h2>
+<p>이 데모의 헤드리스 결과는 이렇다.</p>
+<pre><code>좌 / 우 / 앞    40 N·s 에서 복구
+뒤              50 N·s 에서 복구</code></pre>
+<p>Unity에서 같은 값을 넣어 복구되면 재현된 걸까. <strong>아니다.</strong> 그러면 확인되는 건 "여기까지는 견딘다"뿐이다. Unity가 헤드리스보다 훨씬 튼튼해서 60에서도 견딘다면, 40에서 성공한 것만으로는 그 사실을 알 방법이 없다.</p>
+<p><strong>한계는 실패하는 지점이 있어야 한계다.</strong></p>
+<p>이건 이번 이식에서 세 번 적용한 원칙과 같은 형태다.</p>
+<table><thead><tr><th>무엇</th><th>어떻게 확인했나</th></tr></thead><tbody><tr><td>관통 계측기</td><td>임계를 극단으로 낮춰 정상 접촉이 잡히는지</td></tr><tr><td>게이트 감지</td><td>강제로 닫아 부딪히게 만들어</td></tr><tr><td>게이트 통과</td><td>스케줄러 없이도 통과됨을 보여서</td></tr><tr><td><strong>복구 한계</strong></td><td><strong>넘어지는 값을 같이 돌려서</strong></td></tr></tbody></table>
+<p>그래서 4방향 경계 4런에 <strong>실패 확인용 1런</strong>을 더했다. 그 값도 임의로 정하지 않고 헤드리스 결과 파일에서 실제 첫 실패 지점을 가져왔다.</p>
+<hr>
+<h2>1. 힘을 정확히 넣는 것부터</h2>
+<p><figure><img src="assets/17/02-during-impulse.png" alt="충격을 받는 순간" loading="lazy"><figcaption>충격을 받는 순간</figcaption></figure></p>
+<p>이 데모의 사양은 <strong>정확히 38번의 물리 스텝(0.152초) 동안 몸통에 힘을 가하는 것</strong>이다.</p>
+<p><a href="16-go1-unity-port-dynamic-gate.html">16편</a>에서 판단 주기 차이를 발견한 직후라 바로 걸리는 게 있었다.</p>
+<pre><code>0.152초 ÷ 0.02초(제어 주기) = 7.6</code></pre>
+<p><strong>정수가 아니다.</strong> 만약 제어 주기로 힘을 넣었다면 7번(0.14초)이나 8번(0.16초)이 되고 충격량이 5~8% 어긋난다. 이 데모는 "실제 전달된 충격량이 이론값의 몇 퍼센트인가"까지 역검증하는 항목이라, 인가 시간이 어긋나면 그 검증이 통째로 무너진다.</p>
+<p>확인해 보니 이 컴포넌트는 자체적으로 물리 주기에서 돌고 있었다. 지뢰를 밟지 않았다.</p>
+<p>그리고 <strong>"구조적으로 안전하다"에서 멈추지 않고 실제로 몇 번 돌았는지 세어 결과에 남겼다.</strong></p>
+<pre><code>force_applied_n_steps = 38   (5런 전부)</code></pre>
+<hr>
+<h2>2. 질량이 먼저 맞았다</h2>
+<p>역검증에 쓸 이론값은 <code>충격량 ÷ 로봇 총질량</code>이다. 그 총질량을 Unity에서 모델로부터 직접 합산해 기록했다.</p>
+<table><thead><tr><th></th><th>값</th></tr></thead><tbody><tr><td>헤드리스 문서</td><td>12.7434 kg</td></tr><tr><td>Unity 실측</td><td><strong>12.7435 kg</strong></td></tr></tbody></table>
+<p>두 환경이 독립적으로 같은 로봇을 쓰고 있다는 교차 검증이다. 이 숫자 하나가 맞은 것만으로 이후 비교의 신뢰도가 크게 올라갔다.</p>
+<hr>
+<h2>3. 100%가 나오면 오히려 의심해야 한다</h2>
+<p>역검증은 <strong>이론상 속도 변화</strong>와 <strong>실제 측정된 속도 변화</strong>를 비교하는 것이다. 헤드리스 결과는 이랬다.</p>
+<pre><code>92.6%   (측정 2.91 / 이론 3.14)
+88.2%   (측정 3.46 / 이론 3.92)</code></pre>
+<p><strong>100%가 아니다. 그리고 100%가 아닌 게 정상이다.</strong></p>
+<p>힘을 받는 0.152초 동안 로봇은 공중에 떠 있는 자유 물체가 아니다. 발이 지면에 닿아 있어 <strong>마찰과 접촉력이 외력에 반작용한다.</strong> 그래서 실제 속도 변화는 언제나 이론값보다 작다.</p>
+<p>그래서 판정 기준을 이렇게 세우고 시작했다.</p>
+<table><thead><tr><th>결과</th><th>해석</th></tr></thead><tbody><tr><td>85~95%</td><td>정상. 같은 물리다</td></tr><tr><td><strong>100% 근처 또는 초과</strong></td><td><strong>의심 신호.</strong> 접촉이 안 걸렸거나 질량 합산이 틀렸다</td></tr><tr><td>70% 이하</td><td>인가 시간이나 힘 크기가 어긋났을 가능성</td></tr></tbody></table>
+<p>Unity 결과는 5런 전부 <strong>85.9 ~ 95.0%</strong> 였다. 헤드리스와 같은 대역이다.</p>
+<h3>방향 성분까지 맞았다</h3>
+<p>첫 런의 속도 변화 벡터를 보면 이렇다.</p>
+<pre><code>좌 방향 충격 → (-0.18, 2.92, -0.44)</code></pre>
+<p>y축 성분이 2.9인데 다른 축은 0.2~0.4다. <strong>힘이 의도한 방향으로 제대로 들어갔다</strong>는 뜻이다.</p>
+<p>그리고 힘 방향으로 투영한 성분이 헤드리스와 이렇게 맞았다.</p>
+<table><thead><tr><th></th><th>헤드리스</th><th>Unity</th></tr></thead><tbody><tr><td>좌 40 N·s</td><td>2.91</td><td><strong>2.9194</strong></td></tr><tr><td>앞 40 N·s</td><td>+2.7196</td><td><strong>+2.6973</strong></td></tr><tr><td>뒤 50 N·s</td><td>+3.4612</td><td><strong>+3.4359</strong></td></tr></tbody></table>
+<p><strong>소수점 둘째 자리까지 붙었다.</strong></p>
+<p>부호에 관해 한 가지 짚어 둘 게 있다. 뒤에서 미는 충격(감속)인데 값이 <strong>양수</strong>로 나온다. 직관과 반대라 처음엔 부호 규약이 뒤집힌 줄 알았는데, 이 값은 속도 변화를 <strong>힘 방향 단위벡터에 투영한 것</strong>이라 음수·음수가 만나 양수가 되는 게 정상이었다. 헤드리스 원본도 양수였다. 나중에 같은 오해가 또 나올 자리라 기록해 둔다.</p>
+<hr>
+<h2>4. 판정 기준 하나가 헛돌고 있었다</h2>
+<p><figure><img src="assets/17/03-recovered.png" alt="복구 후 다시 걷는다" loading="lazy"><figcaption>복구 후 다시 걷는다</figcaption></figure></p>
+<p>복구 성공은 세 가지 기준으로 판정한다 — <strong>안 넘어졌나 / 전진 속도를 회복했나 / 옆으로 너무 밀리지 않았나.</strong></p>
+<p>그런데 좌우 충격 런에서 "전진 속도 회복"이 <strong>0.002초 만에</strong> 통과했다. 충격을 받자마자다.</p>
+<p>이유를 보니 물리적으로 당연했다. <strong>옆에서 미는 힘은 전진 속도를 안 건드린다.</strong> 회복할 것이 없으니 즉시 통과다.</p>
+<p>앞 방향도 마찬가지였다. <strong>뒤에서 미는 힘은 로봇을 감속시키는 게 아니라 가속시킨다.</strong> 속도가 오히려 올라가니 역시 즉시 통과다.</p>
+<p>정리하면 이렇다.</p>
+<table><thead><tr><th>방향</th><th>전진 속도에 미치는 영향</th><th>이 기준이 작동하나</th></tr></thead><tbody><tr><td>좌 · 우</td><td>무관</td><td>✗</td></tr><tr><td>앞으로 밀림</td><td>오히려 가속</td><td>✗</td></tr><tr><td><strong>뒤로 밀림</strong></td><td><strong>감속</strong></td><td><strong>✓</strong></td></tr></tbody></table>
+<p><strong>네 방향 중 한 곳에서만 이 기준이 문자 그대로 작동한다.</strong> 헤드리스도 똑같았으므로 버그는 아니지만, "복구 3기준 통과"라고 쓰면 읽는 사람이 실제보다 엄격한 검증으로 오해한다. 나머지 세 방향에서 실질 판정은 두 기준이 한다고 적었다.</p>
+<p>그리고 뒤 방향에서 이 기준이 진짜로 작동했다.</p>
+<table><thead><tr><th></th><th>헤드리스</th><th>Unity</th></tr></thead><tbody><tr><td>뒤 50 N·s 속도 회복 시각</td><td><strong>0.59초</strong></td><td><strong>0.658초</strong></td></tr></tbody></table>
+<p><strong>감속했다가 회복하는 과정이 두 환경에서 비슷한 시간대에 나왔다.</strong> 기준이 죽은 게 아니라 다른 세 방향에서 구조적으로 안 걸릴 뿐이라는 게 실측으로 증명됐다.</p>
+<hr>
+<h2>5. 경계가 같은 자리에 있었다</h2>
+<p>헤드리스 결과 파일에서 실제 첫 실패 지점을 확인했다.</p>
+<pre><code>좌 / 우 / 앞 : 40 복구, 45 첫 실패
+뒤          : 50 복구, 55 첫 실패</code></pre>
+<p>그래서 다섯 번째 런을 <strong>앞 방향 45 N·s</strong>로 잡았다. 헤드리스가 처음 실패한 그 값이다.</p>
+<table><thead><tr><th>방향</th><th>충격량</th><th>결과</th></tr></thead><tbody><tr><td>좌</td><td>40</td><td>복구</td></tr><tr><td>우</td><td>40</td><td>복구</td></tr><tr><td>앞</td><td>40</td><td>복구</td></tr><tr><td><strong>앞</strong></td><td><strong>45</strong></td><td><strong>실패</strong> — 기울어짐</td></tr><tr><td>뒤</td><td>50</td><td>복구</td></tr></tbody></table>
+<p><strong>같은 지점에서 무너졌다.</strong> 그리고 실패한 런에서만 속도 회복 기록이 "회복 못함"으로 찍혔다 — 판정이 제대로 작동한다는 추가 증거다.</p>
+<p>경계가 우연히 같은 게 아니라 <strong>같은 이유로 같은 자리에 있다</strong>는 정황도 하나 있다. 옆으로 밀려난 거리를 보면 이렇다.</p>
+<table><thead><tr><th></th><th>헤드리스</th><th>Unity</th><th>한도</th></tr></thead><tbody><tr><td>좌 40</td><td>0.9923</td><td>0.9319</td><td>1.0</td></tr><tr><td>우 40</td><td>0.9752</td><td><strong>0.9868</strong></td><td>1.0</td></tr></tbody></table>
+<p><strong>양쪽 다 한도에 바짝 붙어 있다.</strong> 40에서 이미 아슬아슬하니 45면 넘어간다. 경계가 그 자리에 있어야 할 이유가 두 환경에서 똑같이 설명된다.</p>
+<hr>
+<h2>6. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>한계는 실패하는 지점이 있어야 한계다.</strong> 성공만 재현하면 "여기까지는 된다"이지 "여기가 경계다"가 아니다. 런 하나 추가로 판정의 성격이 달라진다.</li><li><strong>비교 기준을 미리 정하고 시작한다.</strong> "100%가 나오면 의심"을 실행 전에 정해 두지 않았다면, 100%가 나왔을 때 좋은 결과로 읽었을 것이다.</li><li><strong>구조적 논거는 실측으로 뒷받침한다.</strong> "이 코드는 물리 주기에서 도니까 38번이 맞다"는 논거이고, 실제로 38을 세어 결과에 남기는 게 증거다.</li><li><strong>작동하지 않는 판정 기준은 작동하지 않는다고 적는다.</strong> 네 방향 중 한 곳에서만 유효한 기준을 "3기준 통과"로 쓰면 검증의 강도를 과장하게 된다.</li></ol>
+<hr>
+<p>다음 편은 실시간 조종이다. 자동으로 검증할 수 있는 부분이 절반뿐이고, <strong>나머지 절반은 사람이 봐야 한다</strong>고 적어 둔 데모다.</p>
+<p>→ <a href="18-go1-unity-port-teleop.html">18편. 코드로 누른 것과 사람이 누른 것 — 실시간 조종</a></p>
+</article>
+<nav class="nav"><a href="16-go1-unity-port-dynamic-gate.html">← 16편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="18-go1-unity-port-teleop.html">18편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

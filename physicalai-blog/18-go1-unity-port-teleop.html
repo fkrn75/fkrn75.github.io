@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>18편. 코드로 누른 것과 사람이 누른 것 — 실시간 조종</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="17-go1-unity-port-disturbance.html">← 17편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="19-go1-unity-port-cargo.html">19편 →</a></nav>
+<article>
+<h1>18편. 코드로 누른 것과 사람이 누른 것 — 실시간 조종</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ⑦ 실시간 조종 (2026-08-05) 한 줄 요약: 키보드로 로봇을 모는 데모다. 8종 중 <strong>유일하게 "내가 검증할 수 없는 부분"이 있는 항목</strong>이었고, 그 경계를 어디에 긋느냐가 이 편의 전부다. 숫자는 짧게 나왔지만 그 짧은 숫자에서도 재현할 것이 있었다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/18/01-teleop-forward.png" alt="전진 중" loading="lazy"><figcaption>전진 중</figcaption></figure></p>
+<hr>
+<h2>0. 이 데모에서만 나오는 문제</h2>
+<p>앞선 여섯 종은 전부 자동으로 끝까지 검증할 수 있었다. 씬을 돌리고, 결과 파일을 읽고, 헤드리스 수치와 나란히 놓으면 됐다.</p>
+<p>조종은 다르다. 이 데모의 목적은 "사람이 키보드로 로봇을 몰 수 있는가"인데, <strong>나는 실제로 키를 누를 수 없다.</strong></p>
+<p>코드로 입력값을 주입해서 로봇이 그만큼 움직이는지는 확인할 수 있다. 하지만 그건 <strong>"명령이 로봇에 도달하는가"를 확인한 것이지 "사람이 조종할 수 있는가"를 확인한 게 아니다.</strong> 이 둘은 다른 명제다.</p>
+<p>이 프로젝트는 <a href="11-humanoid-grasp-two-cheats-removed.html">11편</a>·<a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 "런이 성공했다"와 "실제로 그 동작을 했다"를 혼동해 크게 데인 적이 있다. 그래서 이번엔 시작하기 전에 선을 그었다.</p>
+<table><thead><tr><th>내가 검증한 것</th><th>사람이 확인해야 할 것</th></tr></thead><tbody><tr><td>키 상수가 헤드리스와 같은지</td><td>키를 눌렀을 때의 반응 지연</td></tr><tr><td>주입한 입력이 정책 관측에 실리는지</td><td>탭 방식 조작감이 직관적인지</td></tr><tr><td>전진 2초 · 회전 2초의 이동량</td><td>화면 보며 원하는 곳으로 몰 수 있는지</td></tr><tr><td></td><td>카메라가 로봇을 잘 따라가는지</td></tr></tbody></table>
+<p>오른쪽 항목은 <strong>"됐다"고 쓰지 않았다.</strong> 대신 어떤 씬을 열고 어떤 키를 눌러 무엇을 보면 되는지 목록으로 남겼다.</p>
+<hr>
+<h2>1. 두 숫자, 그리고 그 사이의 비대칭</h2>
+<p>자동 검증은 헤드리스의 자체 점검 방식을 그대로 옮겼다. 키 입력 대신 코드로 명령을 주입해 <strong>전진 2초 · 회전 2초의 이동량</strong>을 잰다.</p>
+<table><thead><tr><th></th><th>명령대로면</th><th>헤드리스</th><th>Unity</th></tr></thead><tbody><tr><td>전진 2초</td><td>1.20m</td><td>1.14m (95%)</td><td><strong>1.09m (91.2%)</strong></td></tr><tr><td>회전 2초</td><td>91.7°</td><td>67.7° (74%)</td><td><strong>66.6° (72.6%)</strong></td></tr></tbody></table>
+<p>여기서 봐야 할 건 개별 값이 아니라 <strong>두 값의 비대칭</strong>이다.</p>
+<p><strong>전진은 명령의 90%대가 나오는데 회전은 70%대다.</strong> 이건 결함이 아니라 이 정책의 성질이다. 네발로 제자리에서 도는 건 발을 바꿔 디디며 도는 거라, 명령한 각속도를 그대로 낼 수 없다.</p>
+<p>그래서 판정 기준을 이렇게 잡았다.</p>
+<blockquote><p>둘 다 95%거나 둘 다 74%로 나오면 의심한다. 특히 회전이 90%를 넘으면 <strong>회전이 물리가 아닌 다른 경로로 들어갔다는 신호</strong>다.</p></blockquote>
+<p>Unity는 91.2% / 72.6%로 비대칭이 그대로 나왔다. 회전 중 제자리 유지 정도(전후 −0.065m, 좌우 0.029m)도 헤드리스(−0.08 / 0.03)와 근접했다.</p>
+<p><figure><img src="assets/18/02-teleop-turn.png" alt="회전 중. 제자리에서 돈다" loading="lazy"><figcaption>회전 중. 제자리에서 돈다</figcaption></figure></p>
+<hr>
+<h2>2. 4% 차이는 물리가 아니라 재는 방법이었다</h2>
+<p>두 값 다 헤드리스보다 조금씩 낮았다. 전진 3.8%p, 회전 1.4%p. <strong>같은 방향으로 어긋났다</strong>는 게 단서였다 — 원인이 하나라는 뜻이다.</p>
+<p>헤드리스 스크립트를 다시 읽어 원인을 찾았다.</p>
+<pre><code>헤드리스 : [안정화 1초] → [전진 2초 측정] → [정지 1초] → [회전 2초 측정]
+Unity    : Play 시작 → 즉시 [전진 2초 측정]</code></pre>
+<p><strong>헤드리스는 이미 순항 중인 상태에서 2초를 잰다.</strong> Unity는 Play를 켜자마자 명령을 걸고 그 순간부터 쟀다. <strong>정지 자세에서 걷기로 올라가는 과도 구간이 측정창에 통째로 들어간 것</strong>이다.</p>
+<p>원인은 하나인데 전진과 회전에 다른 크기로 나타난 것도, 각 동작이 그 과도 구간에 얼마나 민감한지가 달라서다.</p>
+<p>물리가 갈린 게 아니라 <strong>재는 조건이 달랐다.</strong> 조종 입력이 로봇에 도달한다는 본론은 이미 증명됐으므로 여기서 더 파지 않고 설명만 기록했다.</p>
+<hr>
+<h2>3. 각도 재는 방식의 한계 하나</h2>
+<p>회전 각도를 재려고 컨트롤러에 출력 필드를 하나 추가했는데, 그 계산 방식에 한계가 있다.</p>
+<p>지금 방식은 <strong>그 순간의 자세각</strong>을 −180 ~ +180 범위로 내놓는다. 누적 회전이 아니다. 즉 <strong>한 방향으로 180도 넘게 계속 돌면 값이 접힌다.</strong></p>
+<p>이번 검증은 67도 근방이라 문제가 없었다. 하지만 Go1은 이 프로젝트에서 <strong>방향 틀어짐으로 미스터리 3건</strong>을 겪은 로봇이다(<a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 직진 명령만 줘도 로봇이 조금씩 옆으로 틀어지는 현상을 다뤘다). 나중에 장시간 누적 회전을 재려 할 때 이 방식을 그대로 쓰면 틀린 값이 나온다.</p>
+<p>고치지 않고 한계로 기록했다. 이번 목적에는 충분하고, 손대면 다른 씬에 영향이 간다.</p>
+<hr>
+<h2>4. 사람이 확인해야 할 것</h2>
+<p>이 데모의 절반은 여기 남는다. <code>Assets/Scenes/Go1_Teleop.unity</code>를 열고 Play한 뒤:</p>
+<ol><li><strong>W/S/A/D/Q/E/Space 입력 반응 지연</strong> — 키를 누른 순간과 로봇이 움직이는 순간의 체감 차이</li><li><strong>탭 방식이 직관적인지</strong> — 누르고 있는 게 아니라 한 번 누르면 그 속도가 유지되는 설계다</li><li><strong>화면 보며 원하는 지점으로 실제로 몰 수 있는지</strong></li><li>카메라가 로봇을 잘 따라가는지</li></ol>
+<p>이 넷은 코드로 주입한 것과 별개 명제라 <strong>"됐다"고 쓰지 않았다.</strong></p>
+<hr>
+<h2>5. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>검증할 수 없는 것은 검증했다고 쓰지 않는다.</strong> 코드로 입력을 주입한 것과 사람이 키를 누른 것은 다른 명제다. 경계를 긋고, 넘어가는 쪽은 확인 방법을 남긴다.</li><li><strong>개별 값보다 값들 사이의 관계가 더 강한 증거다.</strong> 전진 91% / 회전 73%라는 비대칭이 그대로 나온 것이, 두 값이 각각 헤드리스와 몇 퍼센트 차이인지보다 중요하다.</li><li><strong>어긋남의 방향이 같으면 원인이 하나다.</strong> 전진과 회전이 둘 다 낮은 쪽으로 어긋났다는 관찰에서 출발해, 재는 구간의 차이라는 원인을 5분 만에 찾았다.</li><li><strong>고치지 않기로 한 한계도 적어 둔다.</strong> 각도가 접히는 문제는 이번엔 무해하지만, 적어 두지 않으면 나중에 그 한계를 모르는 채로 쓰게 된다.</li></ol>
+<hr>
+<p>다음 편은 부하 운반이다. <strong>무게는 정확히 맞았는데 로봇이 첫 걸음도 못 뗀</strong> 사건을 다룬다.</p>
+<p>→ <a href="19-go1-unity-port-cargo.html">19편. 무게는 맞았는데 자리가 틀렸다 — 부하 운반</a></p>
+</article>
+<nav class="nav"><a href="17-go1-unity-port-disturbance.html">← 17편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="19-go1-unity-port-cargo.html">19편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

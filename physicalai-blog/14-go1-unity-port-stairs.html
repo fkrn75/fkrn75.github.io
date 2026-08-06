@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14편. 화면 없는 곳에서 화면 있는 곳으로 — Go1 데모 8종의 Unity 이식, 그리고 첫 삽</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="13-go1-quadruped-mujoco-agility.html">← 13편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="15-go1-unity-port-aframe-seesaw.html">15편 →</a></nav>
+<article>
+<h1>14편. 화면 없는 곳에서 화면 있는 곳으로 — Go1 데모 8종의 Unity 이식, 그리고 첫 삽</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree Go1, 헤드리스 데모 8종의 Unity 이식 (2026-08-05) 한 줄 요약: <a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 만든 아레나 코스 위에 화려한 데모 8종을 헤드리스로 붙였고, 이번엔 그걸 Unity로 옮겼다. 첫 종목인 계단은 <strong>관통 0으로 6m를 완주했는데 결과에는 "넘어짐"이 찍혔다.</strong> 그 한 글자를 해명하는 과정이 이번 이식 전체의 방법을 정했다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/14/01-stairs-start.png" alt="계단 코스 출발. 높이 4cm, 깊이 30cm 계단 3단을 오르고 내려온다" loading="lazy"><figcaption>계단 코스 출발. 높이 4cm, 깊이 30cm 계단 3단을 오르고 내려온다</figcaption></figure></p>
+<hr>
+<h2>0. 이 글을 읽는 법 — 여덟 번 반복할 질문 하나</h2>
+<p>이번 트랙은 8편으로 이어진다. 데모 하나씩이다. 그런데 8편 내내 같은 질문이 돌아온다.</p>
+<blockquote><p><strong>계측기가 "위반 0"이라고 말할 때, 그게 진짜 깨끗한 건가 아니면 계측기가 죽은 건가?</strong></p></blockquote>
+<p>이 질문에 답하지 못하면 나머지 숫자는 전부 무의미하다. 그래서 8종을 옮기는 내내 <strong>일부러 실패를 만들어 계측기가 반응하는지 확인</strong>하는 절차를 반복했다. 그게 다섯 번 나오고, 그중 하나는 "성공인 줄 알았던 결과"를 무효로 만든다.</p>
+<p>이 글은 그 절차가 처음 필요해진 순간의 기록이다.</p>
+<hr>
+<h2>1. Unity에는 이미 로봇이 걷고 있었다</h2>
+<p>이식을 시작하기 전에 확인한 것부터 뜻밖이었다. <strong>Unity 안에서 Go1 정책이 이미 돌고 있었다.</strong></p>
+<p><code>Go1WalkPolicy.cs</code>는 ONNX 런타임을 쓰지 않는다. 공개 정책(<code>go1_policy.onnx</code>)의 그래프를 분석해 4층 MLP(48 → 512 → 256 → 128 → 24)를 <strong>순수 C#으로 재구현</strong>해 둔 것이다. 가중치는 자체 바이너리 포맷으로 <code>StreamingAssets</code>에 있다. Sentis도 Barracuda도 안 쓴다.</p>
+<p>즉 이번 작업은 백지에서 만드는 게 아니라 <strong>이미 걷고 있는 로봇 위에 여덟 가지 상황을 얹는 일</strong>이었다. 씬 하나에 지형을 바꿔 끼우고, 필요하면 C# 컴포넌트를 하나 붙이는 식이다.</p>
+<table><thead><tr><th>데모</th><th>필요했던 것</th></tr></thead><tbody><tr><td>계단 / A-frame·시소</td><td>지형 교체만</td></tr><tr><td>동적 장애물 / 외란 / 조종</td><td>C# 한 개씩</td></tr><tr><td>부하 운반</td><td>에디터에서 화물 부착</td></tr><tr><td>연속 도약</td><td>기존 오버레이 확장</td></tr><tr><td>군집</td><td>공용 컨트롤러 리팩터</td></tr></tbody></table>
+<p>계단을 첫 번째로 고른 건 쉬워서가 아니라, <strong>신규 코드가 0줄이라 파이프라인 자체를 시험하기 좋아서</strong>였다. 씬 만들고, 지형 넣고, 컨트롤러 붙이고, 돌려서 검증하는 전 구간을 한 번 태워 보고 그 절차를 나머지 일곱에 반복하는 게 목적이었다.</p>
+<hr>
+<h2>2. 계단은 넘었는데 "넘어짐"이 찍혔다</h2>
+<p><figure><img src="assets/14/02-stairs-climb.png" alt="오르는 중. 재학습 없이 헤드리스와 같은 정책을 그대로 쓴다" loading="lazy"><figcaption>오르는 중. 재학습 없이 헤드리스와 같은 정책을 그대로 쓴다</figcaption></figure></p>
+<p>헤드리스에서 확인된 조합은 높이 4cm, 깊이 30cm 계단 3단에서 3/3 완주였다. Unity에서 같은 지형을 임포트해 돌렸다.</p>
+<pre><code>전진 거리      6.03m   (코스 전체 길이와 사실상 일치)
+평균 속도      0.47 m/s
+몸통 평균 높이 0.319m
+낙상          true    &lt;- ?</code></pre>
+<p>20초 내내 걸었고 코스 끝까지 갔는데 <strong>낙상 플래그가 켜졌다.</strong> 몸통 최저 높이가 기준선을 <strong>3.5mm</strong> 밑돈 순간이 한 번 있었기 때문이다.</p>
+<p>여기서 두 갈래가 나온다. "3.5mm 차이니까 통과로 치자"고 하면 그 순간 이 데모는 검증이 아니라 연출이 된다. 그래서 왜 그 판정이 나왔는지부터 봤다.</p>
+<h3>낙상 기준이 평지를 전제하고 있었다</h3>
+<p>Unity 컨트롤러는 <strong>몸통의 절대 높이</strong>만 본다. 그런데 계단은 오르내리느라 높이가 원래 변한다. 평지 기준을 그대로 대고 있었던 것이다.</p>
+<p>헤드리스는 다르게 판정한다 — <strong>시작 높이 대비 얼마나 떨어졌나</strong>, 그리고 <strong>몸이 뒤집혔나</strong>. 기준이 다르면 두 결과를 나란히 놓는 행위 자체가 성립하지 않는다. 게다가 이 뒤에 이어질 A-frame·도약도 전부 높이가 변하는 지형이라, 같은 오탐이 계속 나올 자리였다.</p>
+<p>기존 코드를 지우지 않고 <strong>인스펙터 옵션으로 추가</strong>했다. 기본값은 기존 동작 그대로이고, 새 씬에서만 켠다. 이러면 이미 검증된 아레나 씬은 코드 경로가 안 바뀌어 회귀가 없다. 이 방식은 이후 여섯 개 필드를 더 추가하는 내내 지켰다.</p>
+<p>기준을 바꿔 다시 돌리니 낙상 원인이 <strong>높이에서 기울기로</strong> 옮겨갔다. 가설은 맞았지만 낙상 자체가 사라지지는 않았다.</p>
+<hr>
+<h2>3. 진짜 원인 — 코스가 끝난 자리를 15cm 더 갔다</h2>
+<p><figure><img src="assets/14/03-stairs-mid.png" alt="중간 지점" loading="lazy"><figcaption>중간 지점</figcaption></figure></p>
+<p>몸통 최저 높이를 다시 보니 <strong>음수(-4.8mm)</strong> 였다. 몸통 원점이 바닥면 아래로 내려갔다는 뜻이다.</p>
+<p>"내려가는 계단이라 정상"이라는 설명이 먼저 떠올랐다. 그래서 계단 지형 조각 8개의 좌표를 직접 계산해 봤다 — <strong>전부 바닥면 위에 있었다.</strong> 그 설명은 기각됐다.</p>
+<p>진짜 원인은 지형 밖에 있었다.</p>
+<pre><code>코스가 끝나는 지점   x = 4.10
+로봇이 도달한 지점   x = 4.25</code></pre>
+<p><strong>코스를 다 넘고 나서 15cm를 더 갔다.</strong> 그 15cm는 지형이 없는 허공이고, 거기서 앞발을 디뎌 기울어진 것이다.</p>
+<p>헤드리스 실행 스크립트에는 코스 끝에 도달하면 멈추는 로직이 있다. Unity 쪽 하네스에는 그걸 안 옮겼다. <strong>계단을 못 넘은 게 아니라, 다 넘은 뒤에도 계속 걸으라고 시킨 결과</strong>였다.</p>
+<p>이 실패는 바로 다음 종목인 A-frame에서 <strong>똑같이 한 번 더 나왔다</strong>(끝을 18.7cm 초과). 두 번 반복된 뒤에야 정지 로직을 옵션으로 추가했다. 세 번째를 기다릴 이유가 없었다.</p>
+<hr>
+<h2>4. 그런데 관통을 재는 장치가 없었다</h2>
+<p><figure><img src="assets/14/04-stairs-end.png" alt="코스 끝. 전진 6.03m" loading="lazy"><figcaption>코스 끝. 전진 6.03m</figcaption></figure></p>
+<p>여기까지 와서 더 큰 구멍이 드러났다. <strong>Unity에 관통 계측기가 아예 없었다.</strong></p>
+<p><a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 "완주와 제대로 통과는 다른 명제"라는 걸 비싸게 배웠다. 웨이포인트 도달만 보는 판정은 로봇이 장애물을 뚫고 지나가도 완주로 집계한다. 헤드리스에는 그걸 잡는 장치를 만들어 뒀는데, Unity 쪽에는 없었다.</p>
+<p>그래서 방금 6.03m 주행이 <strong>제대로 넘어간 건지, 파고든 채 지나간 건지 알 수 없었다.</strong></p>
+<p>특히 다음 순서인 시소는 헤드리스에서 <strong>몸통 관통 1.97cm</strong>가 핵심 결과였다. 관통을 확인하는 게 그 데모의 목적인데 계측기가 없으면 확인할 방법이 없다.</p>
+<p>순서를 바꿨다. 계측기를 먼저 만들고, 계단을 다시 돌린 뒤에 시소로 갔다. 계측기는 남은 일곱 종에 전부 쓰이니 한 번 만들면 계속 쓴다.</p>
+<h3>만들 때 지킨 것 두 가지</h3>
+<p><strong>접촉 깊이는 근사가 아니라 실제 접촉 거리(<code>con.dist</code>)로 잰다.</strong> 구 근사는 진짜로 통과한 경우도 관통으로 오판한다.</p>
+<p><strong>기록은 번호가 아니라 이름으로 남긴다.</strong> 이 프로젝트에는 Play 할 때마다 모델 내부의 물체 순서가 뒤바뀌어 <strong>같은 번호가 매번 다른 물체를 가리킨</strong> 사고 기록이 있다. 번호로 로그를 남기면 나중에 그 로그를 읽을 수 없다.</p>
+<h3>그리고 계측기가 살아 있는지 확인했다</h3>
+<p>만든 직후 든 생각이 이 글 첫머리의 질문이다. 계측기가 "위반 0"을 보고하면 그게 진짜인지 계측기가 죽은 건지 알 수 없다.</p>
+<p>그래서 <strong>임계값을 0.01cm로 극단적으로 낮춰서</strong> 돌렸다. 정상적인 발 접촉이 위반으로 잡히는지 보는 것이다.</p>
+<pre><code>tunnel_threshold_cm = 0.01
+no_tunneling = false
+max_depth: geom_0|foot = 1.764cm
+접촉 이벤트 1122건</code></pre>
+<p><strong>잡혔다.</strong> 계측기가 실제로 접촉 거리를 읽고 있다는 증명이다. 이제 정상 임계에서 나오는 "0"이 의미를 갖는다.</p>
+<p>이 절차를 이후 네 번 더 반복하게 된다 — 게이트 감지, 스케줄러 효과, 로봇끼리의 충돌, 컨트롤러 격리. 매번 형태는 다르지만 질문은 같다.</p>
+<hr>
+<h2>5. 계단 최종</h2>
+<p><figure><img src="assets/14/05-stairs-world.png" alt="위에서 본 코스" loading="lazy"><figcaption>위에서 본 코스</figcaption></figure></p>
+<p>계측기를 붙여 다시 돌린 결과다.</p>
+<table><thead><tr><th></th><th>값</th></tr></thead><tbody><tr><td>관통 위반</td><td><strong>0건</strong></td></tr><tr><td>최대 침투</td><td>발 2.21cm / 몸통 0.996cm (임계 4.0 / 1.5)</td></tr><tr><td>몸통·엉덩이·허벅지가 지형에 닿은 횟수</td><td><strong>0</strong></td></tr><tr><td>전진</td><td>6.15m</td></tr></tbody></table>
+<p><strong>넘어져 뒹군 구간이 한 번도 없었다.</strong> 접촉은 전부 발과 종아리뿐이다.</p>
+<p>낙상 플래그는 여전히 켜져 있지만 이제 그 정체를 안다 — 코스를 다 넘은 뒤 허공을 밟은 것이고, 헤드리스의 3/3 판정과 정성적으로 일치한다. <strong>로봇 능력의 문제가 아니라 테스트 설계의 차이</strong>다.</p>
+<p>한 가지 덧붙일 관찰이 있다. 종아리 접촉 중 일부가 "몸통" 항목으로 잡혔다. 처음엔 분류 오류로 의심했는데, 확인해 보니 헤드리스도 똑같았다. 이 로봇은 발 위주 모델이라 엉덩이·허벅지 충돌체가 없고, <strong>종아리 안에 이름 있는 발끝과 이름 없는 충돌 캡슐이 함께 들어 있다.</strong> 같은 부위에서 발 접촉과 몸통 접촉이 동시에 나오는 게 원래 정상이었다.</p>
+<hr>
+<h2>6. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>판정 기준이 다르면 대조는 성립하지 않는다.</strong> Unity의 낙상 기준이 절대 높이, 헤드리스가 상대 낙차였다. 두 숫자를 나란히 놓기 전에 같은 것을 재고 있는지부터 확인해야 한다.</li><li><strong>기존 동작을 지우지 말고 옵션으로 추가한다.</strong> 새 필드의 기본값을 기존 동작으로 두면, 이미 검증된 씬은 코드 경로가 안 바뀌어 회귀가 0이다. 이번 이식에서 컨트롤러에 필드를 일곱 개 추가하는 동안 이 원칙 하나로 회귀를 막았다.</li><li><strong>같은 실패가 두 번 나오면 그때 고친다.</strong> 코스 끝 초과는 계단과 A-frame에서 연달아 나왔다. 한 번은 사후 분해로 넘어갈 수 있지만 두 번이면 구조 문제다.</li><li><strong>계측기가 0을 보고하면 그 0을 먼저 의심한다.</strong> 일부러 위반을 만들어 잡히는지 확인하기 전까지, "위반 없음"과 "계측기 고장"은 구분되지 않는다.</li></ol>
+<hr>
+<p>다음 편은 시소다. <strong>헤드리스에서 실패한 데모를 Unity에서도 똑같이 실패시키는 것</strong>이 목표인, 조금 이상한 이야기가 된다.</p>
+<p>→ <a href="15-go1-unity-port-aframe-seesaw.html">15편. 실패를 재현한다는 것 — A-frame과 시소</a></p>
+</article>
+<nav class="nav"><a href="13-go1-quadruped-mujoco-agility.html">← 13편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="15-go1-unity-port-aframe-seesaw.html">15편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

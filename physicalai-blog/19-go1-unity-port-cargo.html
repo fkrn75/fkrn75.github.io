@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>19편. 무게는 맞았는데 자리가 틀렸다 — 부하 운반</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="18-go1-unity-port-teleop.html">← 18편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="20-go1-unity-port-jump.html">20편 →</a></nav>
+<article>
+<h1>19편. 무게는 맞았는데 자리가 틀렸다 — 부하 운반</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ④ 부하 운반 (2026-08-05) 한 줄 요약: 로봇 등에 4kg 화물을 얹고 아레나 코스를 도는 데모다. 화물을 붙이고 돌렸더니 <strong>총질량은 정확히 4.0kg 늘었는데 로봇이 80초 동안 1.1m밖에 못 갔다.</strong> 무게는 맞고 자리가 틀렸던 것인데, <strong>질량 검사로는 절대 안 잡히는 종류의 오류</strong>였다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/19/02-cargo-course.png" alt="화물을 얹고 코스를 도는 중" loading="lazy"><figcaption>화물을 얹고 코스를 도는 중</figcaption></figure></p>
+<hr>
+<h2>0. 검사가 통과했는데 결과가 틀린 경우</h2>
+<p>이번 데모를 시작하며 세운 확인 절차는 단순했다.</p>
+<blockquote><p>화물을 붙였는데 총질량이 안 늘면 붙은 게 아니다. <code>12.7435 + 4 = 16.74</code> 근처가 나와야 한다.</p></blockquote>
+<p>이건 "화물이 그림으로만 얹혀 있고 물리에 참여하지 않는" 사고를 막는 가장 싼 검사다. 그리고 실제로 통과했다.</p>
+<pre><code>total_mass_kg = 16.7435    (정확히 +4.0)</code></pre>
+<p>그런데 로봇이 안 갔다. <strong>검사는 통과했고 결과는 틀렸다.</strong> 이 편은 그 사이에 무엇이 있었는지에 관한 기록이다.</p>
+<hr>
+<h2>1. 80초에 1.14m</h2>
+<p>첫 결과는 이랬다.</p>
+<table><thead><tr><th></th><th>값</th></tr></thead><tbody><tr><td>80초간 전진</td><td>1.14m</td></tr><tr><td>평균 속도</td><td>명령의 <strong>2.9%</strong></td></tr><tr><td>통과한 경유지</td><td><strong>0 / 13</strong></td></tr><tr><td>넘어짐</td><td>없음</td></tr><tr><td>자세 안정도</td><td>지금까지 중 <strong>최고 수준</strong></td></tr></tbody></table>
+<p><strong>넘어지지도 않고 자세도 완벽한데 앞으로 안 나간다.</strong> 제자리에 서 있다시피 했다.</p>
+<p>헤드리스에서 이 데모는 <strong>9kg까지 완주하고 10kg에서 전복</strong>했다. 4kg는 여유 있는 지점이다. 4kg에서 이럴 이유가 없다.</p>
+<p>여기서 두 갈래가 있었다 — 화물 탓인가, 씬 설정 탓인가. 지금 데이터로는 갈리지 않는다.</p>
+<h3>대조군을 같은 조건에서 만들어야 했다</h3>
+<p><strong>화물만 빼고 한 번 더 돌리면 갈린다.</strong> 다만 어떻게 빼느냐가 중요했다.</p>
+<p>이 프로젝트에는 "재컴파일만으로 궤적이 갈린다"는 기록이 있어서, <strong>A/B 비교는 같은 컴파일 안에서 인스펙터 토글로만</strong> 한다는 원칙을 세워 뒀다. 예전에 만들어 둔 아레나 결과를 기준으로 쓰면 그 사이 코드가 여러 번 바뀌었으니 화물 효과와 그 외 차이가 섞인다.</p>
+<p>그래서 <strong>같은 씬에서 화물 오브젝트만 꺼서</strong> 돌렸다.</p>
+<table><thead><tr><th></th><th>화물 없음</th><th>화물 4kg</th></tr></thead><tbody><tr><td>총질량</td><td>12.7435</td><td>16.7435</td></tr><tr><td>이동 경로</td><td><strong>21.90m</strong></td><td>1.62m</td></tr><tr><td>경유지</td><td><strong>13 / 13</strong></td><td>0 / 13</td></tr><tr><td>완주 시각</td><td><strong>50.16초</strong></td><td>완주 못 함</td></tr></tbody></table>
+<p><strong>화물 없이는 완주했다.</strong> 씬 설정 문제가 아니라 화물 문제로 좁혀졌다.</p>
+<hr>
+<h2>2. 그 전에 — 판단 지표가 틀려 있었다</h2>
+<p>대조군을 돌리는 사이에 헤드리스 원본 결과 파일을 열어 봤다가, 지금까지 잘못 보고 있던 걸 발견했다.</p>
+<pre><code>헤드리스 0kg : 13/13 완주, 최종 위치 [-0.306, 0.142]</code></pre>
+<p><strong>13개 경유지를 다 통과하고 완주했는데 최종 위치가 시작점 근처다.</strong> 아레나는 한 바퀴 돌아 제자리로 오는 <strong>순환 코스</strong>였다.</p>
+<p>그러니 "시작점에서 얼마나 멀어졌나"로 판단하면 안 된다. <strong>완주해도 0에 가깝게 나온다.</strong> 계단 같은 직선 코스에서 쓰던 지표를 그대로 들고 온 것이 오독의 소지였다.</p>
+<p>아레나에서 볼 지표는 <strong>실제 이동한 경로 길이</strong>와 <strong>통과한 경유지 수</strong>다. 그 지표로 봐도 1.62m 대 21.90m였으니 결론은 안 바뀌었지만, 하마터면 다른 이유로 헤맬 뻔했다.</p>
+<hr>
+<h2>3. 화물이 위가 아니라 옆에 붙어 있었다</h2>
+<p><figure><img src="assets/19/01-cargo-loaded.png" alt="화물이 트렁크 위에 얹힌 모습. <strong>주의 — 이 갈색 상자는 실제 화면에 안 보인다.</strong> 화물에 시각 메쉬가 없어서, 물리 콜라이더가 실제로 있는 자리에 임시 큐브를 그려 넣고 찍은 사진이다" loading="lazy"><figcaption>화물이 트렁크 위에 얹힌 모습. <strong>주의 — 이 갈색 상자는 실제 화면에 안 보인다.</strong> 화물에 시각 메쉬가 없어서, 물리 콜라이더가 실제로 있는 자리에 임시 큐브를 그려 넣고 찍은 사진이다</figcaption></figure></p>
+<p>원인을 찾은 방법은 값을 바꿔 보는 게 아니라 <strong>실제로 물리 엔진에 넘어간 파일을 열어 보는 것</strong>이었다.</p>
+<p>Unity MuJoCo 플러그인은 씬의 오브젝트 구조에서 물리 모델을 <strong>새로 생성한다.</strong> 그 생성 결과를 파일로 내보내는 설정이 있어서, Play를 5초만 하고 멈춘 뒤 그 파일을 열었다.</p>
+<pre><code>의도한 것        Unity 상 (0, 0, 0.10)     트렁크 위 10cm
+실제 넘어간 것   MuJoCo 상 pos="0 0.1 0"    트렁크 옆 10cm</code></pre>
+<p><strong>축 두 개가 뒤바뀌어 있었다.</strong> 화물 상자의 크기도 같은 방식으로 뒤바뀌어 있었다.</p>
+<p>4kg이 옆으로 매달린 채였으니 로봇이 첫 걸음도 못 뗀 게 당연하다. 걸을 때마다 옆으로 잡아당겨지니 제자리에서 버티는 게 최선이었던 것이다. <strong>자세가 "지금까지 중 가장 안정적"이었던 것도 사실은 걷지 않고 서 있었기 때문</strong>이다.</p>
+<p>그리고 이 오류는 <strong>총질량 검사로는 절대 안 잡힌다.</strong> 무게는 정확히 4.0kg 늘었다. 틀린 건 붙은 무게가 아니라 붙은 자리였다.</p>
+<h3>프로젝트 규칙 하나를 정정했다</h3>
+<p>이 프로젝트 기록에는 이런 규칙이 적혀 있었다.</p>
+<blockquote><p>플러그인이 임포트한 오브젝트는 좌표 변환이 적용되고, <strong>사용자가 직접 만든 오브젝트는 변환이 안 된다.</strong></p></blockquote>
+<p>이번 일로 그 기준이 틀렸다는 게 드러났다. <strong>진짜 갈림길은 "누가 만들었나"가 아니라 "물리 엔진으로 내보내지는 대상인가"</strong> 였다.</p>
+<p>예전 사례에서 변환이 안 된 것처럼 보였던 건, 그 오브젝트가 단순한 표식이라 애초에 <strong>내보내지지 않았기 때문</strong>이다. 사람이 좌표를 눈으로 읽어 손으로 옮기는 상황이라 변환이 개입할 자리가 없었다. 이번 화물은 물리 컴포넌트가 붙어 있어 내보내기 대상이었고, 그래서 변환이 걸렸다.</p>
+<p>두 사례는 모순이 아니라 다른 상황이었다. 규칙을 그렇게 고쳐 적었다 — <strong>잘못된 규칙이 남아 있으면 앞으로 같은 실수를 부른다.</strong></p>
+<hr>
+<h2>4. 고친 뒤 — 부담이 수치로 드러났다</h2>
+<p>축을 미리 바꿔 넣고 내보내기 파일로 다시 대조해 일치를 확인한 뒤 돌렸다.</p>
+<table><thead><tr><th></th><th>화물 없음</th><th>화물 4kg</th></tr></thead><tbody><tr><td>경유지</td><td>13 / 13</td><td><strong>13 / 13</strong></td></tr><tr><td>완주 시각</td><td>50.16초</td><td><strong>54.88초 (+9.4%)</strong></td></tr><tr><td>걸음 안정도(편차)</td><td>0.0290</td><td><strong>0.0337 (+16%)</strong></td></tr><tr><td>몸통 평균 높이</td><td>0.3055</td><td>0.2976</td></tr><tr><td>관통 위반</td><td>0</td><td><strong>0</strong></td></tr></tbody></table>
+<p><strong>완주했고, 화물이 실제로 부담이 됐다는 게 숫자로 드러났다.</strong> 완주 시각이 9.4% 늘고 걸음이 덜 안정적이 되고 몸통이 살짝 내려앉았다.</p>
+<p>여기서 한 가지를 미리 정해 두고 봤다. <strong>완주했는데 대조군과 완전히 같았다면 그게 오히려 이상하다</strong> — 질량이 31% 늘었는데 거동이 동일할 수는 없다. 그 경우 화물이 물리에 참여하지 않는다는 신호로 읽었을 것이다.</p>
+<h3>그런데 화물은 눈에 보이지 않는다</h3>
+<p>이 글의 사진을 찍으려고 씬을 다시 열었다가 알게 된 게 있다. <strong>화물 상자에는 시각 메쉬가 없다.</strong> 물리 콜라이더만 있고 화면에 그려질 몸체가 임포트 과정에서 빠졌다.</p>
+<p>즉 이 데모를 실행하면 <strong>로봇이 아무것도 지지 않은 것처럼 보이면서 4kg만큼 무거워진다.</strong> 위 사진의 갈색 상자는 콜라이더가 실제로 있는 자리에 임시로 큐브를 그려 넣은 것이다.</p>
+<p>이 사실이 이 편의 주제와 묘하게 겹친다. 화물은 <strong>물리에는 확실히 존재하는데</strong>(질량 +4.0, 완주 시각 +9.4%) <strong>눈에는 없었다.</strong> 그리고 처음엔 그 존재하는 화물이 엉뚱한 자리에 있었다.</p>
+<p>보이는 것과 실제로 계산되는 것은 다르다. 이 시리즈에서 <a href="11-humanoid-grasp-two-cheats-removed.html">11편</a>·<a href="13-go1-quadruped-mujoco-agility.html">13편</a>이 다룬 함정과 같은 계열인데, 이번엔 방향이 반대다 — 보이지 않는데 있었다.</p>
+<h3>덤 — 아레나 이식 자체가 검증됐다</h3>
+<p>대조군 결과를 헤드리스와 비교하면 이렇다.</p>
+<table><thead><tr><th></th><th>헤드리스</th><th>Unity</th><th>일치도</th></tr></thead><tbody><tr><td>이동 경로</td><td>23.0m</td><td>21.90m</td><td>95.2%</td></tr><tr><td>완주 시각</td><td>50.3초</td><td>50.16초</td><td><strong>99.7%</strong></td></tr></tbody></table>
+<p>화물 대조군으로 만든 런이 <strong><a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 만든 아레나 코스 전체의 Unity 이식까지 함께 증명</strong>했다.</p>
+<hr>
+<h2>5. 왜 4kg이었나 — 무거울수록 나쁘지 않았다</h2>
+<p>헤드리스 결과 파일에 재미있는 게 있었다. 질량을 0.5kg씩 올려가며 16번 시험했는데 결과가 이랬다.</p>
+<pre><code>성공 : 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 6, 7, 8, 9
+실패 : 5, 10, 12</code></pre>
+<p><strong>5kg만 실패하고 4, 6, 7, 8, 9kg는 성공했다.</strong> 무거울수록 나빠지는 단조 관계가 아니라 5kg에 구멍이 하나 뚫려 있다.</p>
+<p>원인도 기록돼 있었다. 코스의 경사 진입부를 앞다리 종아리가 스치는데, 그 깊이가 <strong>5kg에서만 임계를 넘었다</strong>(1.56cm, 한도 1.5). 다른 질량에서는 0.37~0.82cm였다. 질량이 바뀌면 무게중심이 바뀌고 다리 스윙 위상이 미세하게 어긋나는데, 5kg에서 하필 그 위상이 경사면과 가장 나쁘게 겹친 것으로 추정됐다.</p>
+<p>그래서 문서가 <strong>"안전한 대표값 4.0kg"</strong>을 따로 지정해 뒀고, 우리가 고른 값이 그것과 일치했다. 최대치인 9kg가 아니라 4kg를 고른 게 문서의 근거와 맞았다.</p>
+<hr>
+<h2>6. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>싼 검사가 통과해도 틀릴 수 있다.</strong> 총질량 검사는 "화물이 물리에 참여하는가"를 확인하지만 "제대로 된 자리에 붙었는가"는 확인하지 못한다. 검사가 무엇을 보지 못하는지를 아는 게 검사를 만드는 것만큼 중요하다.</li><li><strong>값을 바꿔가며 맞추지 말고 실제로 넘어간 것을 열어 본다.</strong> 좌표를 이리저리 넣어 봤다면 우연히 맞는 조합을 찾았을 수는 있어도 왜 그런지는 영영 몰랐을 것이다.</li><li><strong>코스의 성격에 맞는 지표를 쓴다.</strong> 순환 코스에서 "시작점에서 얼마나 멀어졌나"는 완주해도 0이다. 직선 코스에서 쓰던 지표를 그대로 들고 오면 오독한다.</li><li><strong>대조군은 같은 컴파일 안에서 만든다.</strong> 예전에 만들어 둔 결과를 기준으로 쓰면 그 사이의 모든 변화가 섞여 들어온다.</li><li><strong>틀린 규칙은 고쳐 적는다.</strong> "사용자가 만든 것은 변환이 안 된다"는 규칙이 남아 있었다면 다음 사람도 같은 자리에서 넘어졌을 것이다.</li></ol>
+<hr>
+<p>다음 편은 연속 도약이다. 8종 중 <strong>유일하게 재현에 실패한 데모</strong>이고, 그걸 실패라고 쓰는 이야기다.</p>
+<p>→ <a href="20-go1-unity-port-jump.html">20편. 안 된 것을 안 됐다고 쓰기 — 연속 도약</a></p>
+</article>
+<nav class="nav"><a href="18-go1-unity-port-teleop.html">← 18편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="20-go1-unity-port-jump.html">20편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

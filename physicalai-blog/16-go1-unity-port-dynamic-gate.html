@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>16편. 우연히 통과한 것을 성공이라 부를 뻔했다 — 동적 장애물</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="15-go1-unity-port-aframe-seesaw.html">← 15편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="17-go1-unity-port-disturbance.html">17편 →</a></nav>
+<article>
+<h1>16편. 우연히 통과한 것을 성공이라 부를 뻔했다 — 동적 장애물</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ⑧ 동적 장애물 (2026-08-05) 한 줄 요약: 여닫이 게이트를 통과하는 데모다. 첫 실행에서 <strong>접촉 0</strong>이 나왔다. 완벽한 결과처럼 보였는데, 알고 보니 <strong>기다리는 로직을 안 옮긴 채 그냥 직진해서 우연히 타이밍이 맞은 것</strong>이었다. 같은 숫자가 두 번 나왔지만 의미는 정반대였다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/16/01-gate-open.png" alt="게이트가 열린 상태" loading="lazy"><figcaption>게이트가 열린 상태</figcaption></figure></p>
+<hr>
+<h2>0. 같은 결과, 다른 의미</h2>
+<p>이 편의 이야기는 숫자 하나로 요약된다.</p>
+<pre><code>게이트 접촉 = 0</code></pre>
+<p>이 숫자가 이번 데모에서 <strong>두 번</strong> 나왔다. 첫 번째는 무효였고 두 번째는 유효했다. 로그만 보면 구분이 안 된다.</p>
+<p>이식이 됐다는 걸 확인하려면 결과가 같은 것으로는 부족하고, <strong>원본이 그 결과를 얻은 방법까지 같아야 한다</strong>는 게 이번에 확인된 것이다.</p>
+<hr>
+<h2>1. 게이트는 회전문처럼 돈다</h2>
+<p>지형은 단순하다. 평지 한가운데에 문이 하나 있고, 그 문이 <strong>16초 주기로 여닫힌다.</strong> 최대 95도까지 열린다. 로봇은 앞으로 걸어가서 그 문을 지나가야 한다.</p>
+<p><figure><img src="assets/16/02-gate-closed.png" alt="닫힌 상태. 이 타이밍에 도달하면 부딪힌다" loading="lazy"><figcaption>닫힌 상태. 이 타이밍에 도달하면 부딪힌다</figcaption></figure></p>
+<p>Unity로 옮길 때 필요했던 건 문을 돌리는 컴포넌트 하나였다. 헤드리스의 각도 함수를 그대로 포팅했다.</p>
+<p>첫 실행 결과는 이랬다.</p>
+<table><thead><tr><th></th><th>값</th></tr></thead><tbody><tr><td>34초간 전진</td><td>17.19m</td></tr><tr><td>평균 속도</td><td>0.506 m/s (명령 0.5)</td></tr><tr><td><strong>게이트 접촉</strong></td><td><strong>0건</strong></td></tr><tr><td>관통 위반</td><td>0건</td></tr><tr><td>몸통 높이 편차</td><td>0.0045 (지금까지 중 가장 안정)</td></tr></tbody></table>
+<p>숫자만 보면 나무랄 데가 없다. 헤드리스 기준도 "3/3 접촉 없음"이니 그대로 맞았다.</p>
+<hr>
+<h2>2. 그런데 두 가지를 확인해야 했다</h2>
+<h3>첫째 — 계측기가 게이트를 볼 수 있기는 한가</h3>
+<p>접촉 기록을 열어 보니 <strong>게이트가 아예 등장하지 않았다.</strong> 잡힌 접촉은 전부 "다리 ↔ 바닥"뿐이다.</p>
+<p>여기서 두 갈래가 갈린다.</p>
+<ul><li>정말 안 부딪혔다</li><li><strong>게이트가 계측 대상에 등록조차 안 돼서, 부딪혀도 0이 나온다</strong></li></ul>
+<p>지금 데이터로는 구분이 안 된다. 접촉이 한 건도 없으니 "게이트를 볼 수 있는가"가 한 번도 시험된 적이 없는 것이다.</p>
+<p><a href="14-go1-unity-port-stairs.html">14편</a>에서 관통 계측기를 만들 때 던졌던 질문이 그대로 돌아왔다.</p>
+<p><strong>게이트를 강제로 닫아 놓고 부딪히게 만들었다.</strong></p>
+<pre><code>FL_calf ~ gate_door
+FL_hip  ~ gate_door
+FR_calf ~ gate_door
+FR_hip  ~ gate_door
+속도 0.5 → 0.246 (막혀서 느려짐)</code></pre>
+<p><strong>잡혔다.</strong> 다리와 엉덩이가 문에 닿은 게 기록됐고 속도까지 절반으로 떨어졌다. 이제 "접촉 0"이 계측기가 죽어서 나온 값이 아니라는 게 확인됐다.</p>
+<h3>둘째 — 통과가 우연은 아닌가</h3>
+<p>이게 더 큰 문제였다.</p>
+<p>헤드리스 스크립트를 다시 읽어 보니 <strong>게이트 앞 정지선에서 안전한 때를 계산해 기다리는 로직</strong>이 있었다. Unity 쪽은 그걸 안 옮기고 그냥 등속으로 직진했다.</p>
+<p>그런데도 접촉 0이 나왔다. 왜인가.</p>
+<p><strong>게이트 주기(16초)와 로봇이 문에 도달하는 시각의 위상이 우연히 어긋났기 때문</strong>이다. 조금만 다른 속도로 걸었으면 문에 정면으로 부딪혔을 것이다.</p>
+<p>결과만 같고 방법이 다르면 그건 다른 데모다. <strong>헤드리스가 무엇을 해서 접촉 0을 얻었는지가 이식 대상</strong>이지, 접촉 0이라는 숫자가 목표가 아니다.</p>
+<hr>
+<h2>3. 기다리는 로직을 옮기다</h2>
+<p><figure><img src="assets/16/03-gate-passing.png" alt="로봇이 게이트를 통과하는 순간" loading="lazy"><figcaption>로봇이 게이트를 통과하는 순간</figcaption></figure></p>
+<p>정지선 로직을 포팅해 붙였다. 구조는 이렇다.</p>
+<p>로봇이 게이트 앞 정지선에 도달하면, <strong>지금부터 건너는 데 걸리는 시간 동안</strong> 게이트가 계속 열려 있을지를 미리 계산한다. 안전하면 그대로 전진하고, 아니면 멈춰서 기다린다.</p>
+<p><strong>"지금 순간의 틈"이 아니라 "건너는 전 구간의 안전"을 본다.</strong> 그래서 문이 상당히 열려 있는데도 멈춰 서는 장면이 나온다 — 지금은 열려 있어도 건너는 중에 닫힐 것으로 예측되면 안 들어간다.</p>
+<p>붙이고 다시 돌렸다.</p>
+<table><thead><tr><th></th><th>등속</th><th>스케줄러</th></tr></thead><tbody><tr><td>전진 거리</td><td>17.19m</td><td>16.94m</td></tr><tr><td>게이트 접촉</td><td>0</td><td>0</td></tr></tbody></table>
+<p><strong>차이가 0.26m뿐이었다.</strong> 34초 런에서 이건 약 0.5초 대기에 해당한다.</p>
+<p>여기서 또 판단이 안 섰다. 이 0.5초가 스케줄러가 실제로 멈춰 선 결과인지, 아니면 스케줄러가 한 번도 발동하지 않고 그냥 런 간 미세 편차인지 구분되지 않았다. <strong>후자라면 등속 런과 똑같은 상황이고, 스케줄러를 옮긴 이유가 사라진다.</strong></p>
+<p>몇 번 · 언제 · 얼마나 기다렸는지, <strong>그리고 그때 게이트가 실제로 어느 각도였는지</strong>를 결과에 남기게 했다. 시각만 있으면 왜 멈췄는지 알 수 없다.</p>
+<hr>
+<h2>4. 대기가 실측됐다</h2>
+<table><thead><tr><th>지표</th><th>헤드리스</th><th>Unity</th></tr></thead><tbody><tr><td>기다린 횟수</td><td>1회</td><td><strong>1회</strong></td></tr><tr><td>기다린 시간</td><td>0.308초</td><td><strong>0.280초</strong></td></tr><tr><td>대기 시작 위치</td><td>—</td><td><strong>2.654m</strong> (정지선 2.650)</td></tr><tr><td>안전구간 경계</td><td>2.8 / 4.3466</td><td><strong>2.8 / 4.3466</strong></td></tr><tr><td>대기 시작 시 게이트 각도</td><td>—</td><td>72.95°</td></tr></tbody></table>
+<p>정지선에서 정확히 멈췄고, 안전구간 경계값이 소수점까지 일치한다. 등속 런과의 거리 차이 0.26m도 이 대기로 설명된다.</p>
+<p><strong>이제 "접촉 0이 스케줄러 덕분"이라고 말할 수 있다.</strong></p>
+<p>72.95도라는 각도가 눈에 띈다. 최대 95도까지 열리니 상당히 열린 상태인데 거기서 멈췄다. 위에서 말한 대로, 지금 열려 있어도 건너는 동안 닫힐 것으로 예측했기 때문이다. 정상 동작이다.</p>
+<h3>0.028초의 차이는 오차가 아니었다</h3>
+<p>헤드리스 0.308초, Unity 0.280초. 0.028초 차이가 남는다.</p>
+<p>원인은 <strong>판단 주기</strong>였다.</p>
+<pre><code>헤드리스  물리 스텝마다 판단   250회/초
+Unity     제어 스텝마다 판단    50회/초</code></pre>
+<p>대기 시작·종료 시각을 보니 각각 5.440초와 5.720초 — <strong>둘 다 정확히 0.02초의 배수</strong>다. 제어 주기 격자에 걸려 있다. 대기 시작과 종료를 최대 한 스텝(0.02초)씩 늦게 감지하니 총 0.028초 차이가 나는 것이다.</p>
+<p><strong>값이 좀 다른 게 아니라 왜 다른지 아는 것</strong>과는 큰 차이가 있다.</p>
+<p>이 발견은 다음 편에서 바로 값을 했다. <a href="17-go1-unity-port-disturbance.html">17편</a> 외란 복구는 "정확히 0.152초 동안 힘을 가한다"가 핵심 사양인데, 0.152초는 제어 주기 0.02로 나누면 7.6 — <strong>정수가 아니다.</strong> 제어 주기로 힘을 넣었다면 충격량이 5~8% 어긋났을 것이다. 시작 전에 확인해서 그 지뢰는 밟지 않았다.</p>
+<hr>
+<h2>5. 뜻밖의 수확 — Unity가 결정적이었다</h2>
+<p>같은 설정으로 두 번 돌린 결과를 비교했다.</p>
+<table><thead><tr><th></th><th>run0</th><th>run1</th></tr></thead><tbody><tr><td>전진 거리</td><td>16.9360</td><td><strong>16.9360</strong></td></tr><tr><td>대기 시작·종료</td><td>5.440 → 5.720</td><td><strong>5.440 → 5.720</strong></td></tr><tr><td>발 최대 침투</td><td>2.077</td><td><strong>2.077</strong></td></tr><tr><td>게이트 접촉</td><td>0</td><td><strong>0</strong></td></tr></tbody></table>
+<p><strong>단 하나도 안 갈렸다.</strong></p>
+<p>그리고 이 두 런 사이에는 <strong>대기 계측 코드를 추가하는 재컴파일이 끼어 있었다.</strong> 이 프로젝트에는 "재컴파일만으로 궤적이 갈린다"는 기록이 있어서 A/B 비교를 매우 조심해 왔는데, <strong>물리에 개입하지 않는 코드 추가는 궤적을 안 바꾼다</strong>는 게 확인된 셈이다.</p>
+<p>남은 다섯 종의 검증이 이 사실 하나로 훨씬 수월해졌다.</p>
+<p>다만 조심할 부분은 남는다. Unity MuJoCo 플러그인은 Play마다 모델 내부의 물체 순서가 뒤바뀌는 성질이 있어서, <strong>배열을 통째로 체크섬 떠서 두 런을 비교하는 방식은 무효</strong>다. 순서가 달라 같은 상태도 다른 값이 나온다. 그래서 위 표처럼 <strong>이름으로 식별되는 스칼라 지표</strong>만 비교했다.</p>
+<hr>
+<h2>6. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>결과가 같아도 방법이 다르면 이식이 아니다.</strong> 접촉 0이 두 번 나왔지만 하나는 위상이 우연히 맞은 것이었다. 원본이 그 결과를 얻은 절차까지 옮겨야 한다.</li><li><strong>실패한 런을 지우지 않는다.</strong> 등속 런은 실패작이 아니라 정보다. "스케줄러 없이도 접촉 0이 나올 수 있다"는 사실 자체가, 접촉 0 하나로는 이식 성공을 주장할 수 없다는 증거다.</li><li><strong>개입이 실제로 발동했다는 증거를 결과에 남긴다.</strong> 스케줄러를 붙였다고 스케줄러가 일한 게 아니다. 몇 번 · 언제 · 그때 상황이 어땠는지가 없으면 붙이기 전과 구분되지 않는다.</li><li><strong>차이를 오차로 부르기 전에 설명해 본다.</strong> 0.028초는 판단 주기가 5배 다른 데서 나오는 구조적 차이였고, 그 발견이 다음 데모의 지뢰를 미리 밟게 해줬다.</li></ol>
+<hr>
+<p>다음 편은 외란 복구다. 이번 이식에서 <strong>대조가 가장 촘촘하게 맞은 데모</strong>이고, 성공뿐 아니라 <strong>실패하는 지점까지 같은 자리에 있었다.</strong></p>
+<p>→ <a href="17-go1-unity-port-disturbance.html">17편. 경계까지 맞은 날 — 외란 복구</a></p>
+</article>
+<nav class="nav"><a href="15-go1-unity-port-aframe-seesaw.html">← 15편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="17-go1-unity-port-disturbance.html">17편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>

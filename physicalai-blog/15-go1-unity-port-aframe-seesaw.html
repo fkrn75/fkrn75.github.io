@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>15편. 실패를 재현한다는 것 — A-frame과 시소</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>window.addEventListener('DOMContentLoaded',function(){if(window.hljs){hljs.highlightAll();}});</script>
+</head>
+<body>
+<div class="container">
+<nav class="nav"><a href="14-go1-unity-port-stairs.html">← 14편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="16-go1-unity-port-dynamic-gate.html">16편 →</a></nav>
+<article>
+<h1>15편. 실패를 재현한다는 것 — A-frame과 시소</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Go1 데모 8종 Unity 이식 중 ③ A-frame + 시소 (2026-08-05) 한 줄 요약: 경사는 관통 0으로 넘었다. 시소는 <strong>못 건넜다 — 그리고 그게 목표였다.</strong> 헤드리스에서 3번 다 실패한 데모를 Unity에서 성공시키면 이식이 아니라 다른 실험이 된다. 이 글은 실패를 똑같이 재현하기까지 걸린 과정과, 그 길에서 나온 초기화 버그 하나의 기록이다.</p></blockquote>
+<hr>
+<p><figure><img src="assets/15/01-ramp-approach.png" alt="13도 경사에 접근 중. 지형은 고정된 채 로봇만 화면을 가로지른다" loading="lazy"><figcaption>13도 경사에 접근 중. 지형은 고정된 채 로봇만 화면을 가로지른다</figcaption></figure></p>
+<hr>
+<h2>0. 성공만 옮기면 이식이 아니다</h2>
+<p>이식이 제대로 됐는지 판단하는 기준은 보통 "원본과 같은 결과가 나오는가"다. 그런데 원본이 <strong>실패한 데모</strong>라면 어떻게 되나.</p>
+<p>시소는 헤드리스에서 유효 통과 <strong>0/3</strong>이었다. 로봇이 판 위에 올라가긴 하는데 건너지 못하고, 몸통이 판을 2cm 파고들었다. 이걸 Unity로 옮겼는데 로봇이 시소를 잘 건넌다면, 그건 좋은 소식이 아니라 <strong>두 환경이 다른 물리를 돌리고 있다는 신호</strong>다.</p>
+<p>그래서 이 데모의 목표는 처음부터 이렇게 잡았다.</p>
+<blockquote><p>판이 기울고, 몸통이 2cm 파고들고, 통과에 실패하는 것까지 그대로 나오면 성공.</p></blockquote>
+<p>통과시키려 들지 않는다는 원칙을 세우고 시작했다.</p>
+<hr>
+<h2>1. A-frame — 계단과 똑같은 실패가 한 번 더</h2>
+<p><figure><img src="assets/15/02-ramp-summit.png" alt="정점 통과" loading="lazy"><figcaption>정점 통과</figcaption></figure></p>
+<p>경사 13도는 헤드리스에서 3/3 실제 등반이 확인된 각도다. Unity에서도 같은 지형을 임포트해 돌렸다.</p>
+<table><thead><tr><th></th><th>결과</th></tr></thead><tbody><tr><td>주행 거리</td><td>6.15m (오르막·정점·내리막 전 구간)</td></tr><tr><td>관통 위반</td><td><strong>0건</strong></td></tr><tr><td>최대 침투</td><td>발 2.04cm / 몸통 0.66cm</td></tr></tbody></table>
+<p>깨끗하게 넘었다. 그런데 결과에 <strong>낙상 플래그가 켜져 있었다.</strong></p>
+<p>원인은 <a href="14-go1-unity-port-stairs.html">14편</a> 계단에서 본 것과 <strong>글자 그대로 같았다.</strong></p>
+<pre><code>코스가 끝나는 지점   x = 4.06
+로봇이 도달한 지점   x = 4.25</code></pre>
+<p><strong>끝을 18.7cm 넘어가 허공을 밟았다.</strong> 계단은 15cm였다.</p>
+<p>두 번 반복되고 나서야 코스 끝에서 멈추는 로직을 옵션으로 추가했다. 헤드리스 러너에는 원래 있던 것을 Unity 하네스에 안 옮긴 것이다. 임계값은 각 데모의 헤드리스 스크립트에서 그대로 가져왔다 — 임의로 정하면 그 순간 다른 실험이 된다.</p>
+<p>계단·A-frame은 판정이 이미 끝났으므로 다시 돌리지 않았다. 새 로직은 다음 종목부터 적용했다.</p>
+<p><figure><img src="assets/15/03-ramp-descent.png" alt="내려오는 중. 같은 카메라에서 로봇 위치만 바뀌었다" loading="lazy"><figcaption>내려오는 중. 같은 카메라에서 로봇 위치만 바뀌었다</figcaption></figure></p>
+<hr>
+<h2>2. 시소 1차 — 로봇이 서지도 못했다</h2>
+<p>시소 씬을 만들어 돌린 첫 결과는 헤드리스와 비슷하기는커녕 <strong>아예 다른 그림</strong>이었다.</p>
+<pre><code>40초 주행       전진 1.81m       (명령 0.3 의 15%)
+몸통 평균 높이  0.220m          (다른 씬에서는 0.317m)
+몸통이 바닥에 닿은 횟수  41,770
+실제 이동 경로  5.04m           (앞으로는 1.81m)</code></pre>
+<p>로봇이 <strong>10cm 낮게 웅크린 채 진입 바닥을 긁으며 40초를 헤맸다.</strong> 제자리걸음이다.</p>
+<p>"시소가 어려워서"로는 설명이 안 된다. 헤드리스에서는 최소한 판 위까지는 올라갔다. 여기서는 판 근처에도 못 갔다.</p>
+<h3>진짜 원인은 판이 평평했던 것</h3>
+<p><figure><img src="assets/15/04-seesaw-before.png" alt="시소 초기 상태. 판이 한쪽으로 기울어 있어야 한다" loading="lazy"><figcaption>시소 초기 상태. 판이 한쪽으로 기울어 있어야 한다</figcaption></figure></p>
+<p>헤드리스에서 시소 판의 초기 각도는 <strong>-3.38도</strong>다. 한쪽으로 기울어진 채 시작한다. Unity에서 그 값이 <strong>0도</strong>였다.</p>
+<p>원인은 초기화 코드에 있었다. 로봇을 시작 자세로 되돌리는 함수가 <strong>로봇 관절만 되돌리고 환경 쪽 관절은 그대로 뒀다.</strong> 시소 판은 모델 파일에 기울어진 초기값이 지정돼 있는데, 리셋이 그걸 무시하고 0으로 남겨둔 것이다.</p>
+<p>여기서 중요한 건 그다음이다. <strong>판이 평평하면 판의 가까운 쪽 끝이 회전축 높이인 6cm에 떠 있게 된다.</strong> 진입 바닥은 높이 0이다. 그 사이에 <strong>헤드리스에는 없는 6cm짜리 인공 턱</strong>이 생긴다.</p>
+<p>로봇은 시소를 못 건넌 게 아니라 <strong>시소에 도달하기 전 턱에 걸려 있었다.</strong> 몸통이 바닥을 4만 번 긁은 것도, 10cm 낮게 웅크린 것도 전부 이 하나에서 나온 파생 증상이었다.</p>
+<p>증상 두 개가 원인 하나로 접혔다.</p>
+<h3>고친 방법</h3>
+<p>판의 힌지 각도를 모델 파일이 지정한 값으로 강제 복원하는 처리를 넣었다. 이건 값을 만져서 결과를 맞추는 게 아니라 <strong>원래 지정돼 있던 초기 조건을 되돌리는 것</strong>이라 정당하다.</p>
+<p>그리고 이 버그는 시소만의 것이 아니었다. <strong>환경에 움직이는 부품이 있는 데모는 전부 같은 함정에 걸린다.</strong> 다음 순서인 동적 장애물에도 여닫이 게이트가 있어서 미리 확인했다 — 그쪽은 설계 초기값이 0이라 리셋값과 같았고, 게다가 매 순간 능동적으로 구동되므로 문제가 없었다. 없는 문제를 만들지는 않았다.</p>
+<hr>
+<h2>3. 시소 2차 — 실패가 재현됐다</h2>
+<p><figure><img src="assets/15/05-seesaw-tipped.png" alt="판이 반대로 넘어간 순간" loading="lazy"><figcaption>판이 반대로 넘어간 순간</figcaption></figure></p>
+<p>초기 각도를 고치고 3회 돌렸다. 헤드리스와 같은 조건(명령 속도 0.3, 시소 전용 낙상 임계, trial마다 다리 초기자세에 미세 노이즈)으로 맞췄다.</p>
+<table><thead><tr><th>지표</th><th>헤드리스</th><th>Unity 3회</th></tr></thead><tbody><tr><td>판 초기 각도</td><td>−3.38°</td><td><strong>−3.316°</strong> (3회 동일)</td></tr><tr><td>최대로 기운 각도</td><td>+3.24 ~ +3.37°</td><td><strong>+3.20 / +3.35 / +3.44°</strong></td></tr><tr><td>판이 뒤집혔나</td><td>3/3</td><td><strong>3/3</strong></td></tr><tr><td>몸통이 판을 파고든 깊이</td><td>1.97 / 1.98cm</td><td><strong>2.00 / 3.41 / 2.00cm</strong></td></tr><tr><td>유효 통과</td><td><strong>0/3</strong></td><td><strong>0/3</strong></td></tr></tbody></table>
+<p><strong>판이 음수에서 양수로 부호를 바꾸는 것</strong>이 시소가 실제로 기울었다는 증거다. 그게 3회 다 나왔고, 몸통 관통 깊이가 2.0cm 대에서 만났다. 우연히 맞을 수 있는 수치가 아니다.</p>
+<p>2회차의 3.41cm가 튀었지만 3회차가 다시 2.00cm로 돌아와, Unity가 체계적으로 더 깊게 파고드는 게 아니라 한 번의 꼬리임이 확인됐다. 세 값을 평균으로 뭉개지 않고 그대로 남겼다.</p>
+<h3>다만 완전히 같지는 않다</h3>
+<p><figure><img src="assets/15/06-seesaw-stuck.png" alt="로봇이 판 위에서 멈춰 선 모습" loading="lazy"><figcaption>로봇이 판 위에서 멈춰 선 모습</figcaption></figure></p>
+<p>정직하게 적을 차이가 하나 있다.</p>
+<table><thead><tr><th></th><th>도달 거리</th></tr></thead><tbody><tr><td>헤드리스</td><td>3.7 / 1.77 / 0.53m</td></tr><tr><td>Unity</td><td>1.18 / 0.46 / 0.43m</td></tr></tbody></table>
+<p><strong>3회 다 헤드리스보다 덜 갔다.</strong> 그리고 3회 모두 넘어진 게 아니라 <strong>멈춰 선 채로 시간을 다 썼다.</strong></p>
+<p>이걸 "통과 실패는 같으니 재현 성공"으로 덮지 않고 갈라서 적었다.</p>
+<ul><li><strong>일치</strong>: 힌지 부호 반전 3/3, 판 관통 2cm대, 통과 실패 0/3</li><li><strong>차이</strong>: 도달 거리가 체계적으로 짧음. <strong>원인 미규명</strong></li></ul>
+<p>원인을 지금 파지 않기로 한 건 시소가 헤드리스에서도 실패 사례라 우선순위가 낮아서다. 대신 기록에 한 줄을 남겨 뒀는데, 나중에 <a href="20-go1-unity-port-jump.html">20편</a> 연속 도약에서 비슷한 증상이 한 번 더 나온다.</p>
+<p>한 가지 단서도 같이 남겼다. 3회차를 나란히 놓으면 이상한 게 보인다.</p>
+<table><thead><tr><th></th><th>도달 거리</th><th>판을 파고든 깊이</th></tr></thead><tbody><tr><td>헤드리스 3회차</td><td>0.53m</td><td><strong>없음</strong></td></tr><tr><td>Unity 3회차</td><td>0.43m</td><td><strong>2.0cm</strong></td></tr></tbody></table>
+<p><strong>Unity가 덜 갔는데 관통은 더 있다.</strong> 헤드리스 3회차는 판에 거의 못 올라가서 깨끗했던 건데, Unity는 더 못 갔으면서 판을 파고들었다. 이건 "덜 간다"와 "파고든다"가 별개의 두 문제가 아니라 <strong>하나의 원인일 가능성</strong>을 시사한다 — 판 초입에서 파고들며 헤매느라 앞으로 못 나가는 그림이다.</p>
+<hr>
+<h2>4. 판정 기준을 사람 머릿속에서 코드로 옮긴 일</h2>
+<p>시소 지형에는 판 밑에 안전 바닥이 하나 깔려 있다. 헤드리스는 이 바닥과의 접촉을 위반 집계에서 빼는데, Unity 계측기는 뺀다.</p>
+<p>처음에는 "비교할 때 그 항목을 빼서 읽자"고 정리했다. 그런데 그건 해결이 아니다.</p>
+<p><strong>나중에 이 결과 파일만 보는 사람은 "위반 3건"을 그대로 읽는다.</strong> 이 프로젝트가 <a href="13-go1-quadruped-mujoco-agility.html">13편</a>에서 크게 데인 게 정확히 이런 종류다 — 숫자와 그 숫자의 해석이 분리되어 보관되는 것.</p>
+<p>그래서 제외 규칙을 코드에 넣되, 두 가지를 지켰다.</p>
+<ul><li><strong>제외된 접촉의 수치는 지우지 않는다.</strong> 최대 침투 목록에는 그대로 남기고, 위반 목록에서만 뺀다.</li><li><strong>무엇을 왜 뺐는지를 결과 파일 안에 필드로 박는다.</strong> 그래야 나중에 보는 사람이 "왜 3.49cm가 위반이 아닌가"를 파일 안에서 답할 수 있다.</li></ul>
+<hr>
+<h2>5. 이번 편에서 남긴 규칙</h2>
+<ol><li><strong>원본이 실패한 데모는 실패까지 재현해야 이식이다.</strong> 성공시키면 그건 다른 실험이다. 통과시키려 드는 순간 검증이 연출로 바뀐다.</li><li><strong>증상이 여러 개면 원인 하나로 접히는지 먼저 본다.</strong> 몸통이 바닥을 4만 번 긁은 것과 로봇이 10cm 웅크린 것은 서로 다른 문제로 보였지만, 판이 평평했다는 원인 하나에서 전부 나왔다.</li><li><strong>로봇 초기화가 환경 초기화까지 해주지는 않는다.</strong> 리셋 함수가 로봇 관절만 되돌리고 시소 판은 방치했다. 환경에 움직이는 부품이 있는 씬은 전부 이 자리를 확인해야 한다.</li><li><strong>판정 기준은 사람 머릿속이 아니라 파일 안에 있어야 한다.</strong> "비교할 때 이건 빼서 읽으세요"는 그 자리에 있던 사람에게만 유효하다.</li><li><strong>일치한 것과 다른 것을 갈라서 적는다.</strong> 시소는 힌지·관통·통과실패가 일치했고 도달 거리가 달랐다. 뭉뚱그리면 나중에 어느 쪽이 검증된 건지 알 수 없다.</li></ol>
+<hr>
+<p>다음 편은 동적 장애물이다. <strong>접촉 0이라는 완벽해 보이는 결과가 사실은 우연이었다는 걸</strong> 알아채는 이야기가 된다.</p>
+<p>→ <a href="16-go1-unity-port-dynamic-gate.html">16편. 우연히 통과한 것을 성공이라 부를 뻔했다 — 동적 장애물</a></p>
+</article>
+<nav class="nav"><a href="14-go1-unity-port-stairs.html">← 14편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="16-go1-unity-port-dynamic-gate.html">16편 →</a></nav>
+<footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
+</div>
+</body>
+</html>
