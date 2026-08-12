@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 430" width="860" height="430" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif">
+<rect width="860" height="430" fill="#ffffff"/>
+<text x="20" y="28" font-size="16" fill="#111827" text-anchor="start" font-weight="600">오를 수 있는 단높이 — 무엇과 비교해도 실제 계단에는 못 미친다</text>
+<text x="20" y="47" font-size="12" fill="#6b7280" text-anchor="start" font-weight="normal">단위: mm. 파랑 = 이번 측정, 빨강 = 넘어야 할 대상</text>
+<line x1="175.0" y1="58" x2="175.0" y2="328" stroke="#e5e7eb"/>
+<text x="175.0" y="346" font-size="11" fill="#9ca3af" text-anchor="middle" font-weight="normal">0</text>
+<line x1="304.2" y1="58" x2="304.2" y2="328" stroke="#e5e7eb"/>
+<text x="304.25" y="346" font-size="11" fill="#9ca3af" text-anchor="middle" font-weight="normal">50</text>
+<line x1="433.5" y1="58" x2="433.5" y2="328" stroke="#e5e7eb"/>
+<text x="433.5" y="346" font-size="11" fill="#9ca3af" text-anchor="middle" font-weight="normal">100</text>
+<line x1="562.8" y1="58" x2="562.8" y2="328" stroke="#e5e7eb"/>
+<text x="562.75" y="346" font-size="11" fill="#9ca3af" text-anchor="middle" font-weight="normal">150</text>
+<line x1="692.0" y1="58" x2="692.0" y2="328" stroke="#e5e7eb"/>
+<text x="692.0" y="346" font-size="11" fill="#9ca3af" text-anchor="middle" font-weight="normal">200</text>
+<rect x="175" y="58" width="103.4" height="40" fill="#94a3b8" rx="3"/>
+<text x="163" y="83.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">Go1 4족 (기준선)</text>
+<text x="288.4" y="76.0" font-size="13" fill="#94a3b8" text-anchor="start" font-weight="700">40mm</text>
+<text x="288.4" y="92.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">체고 278mm 의 14.4%</text>
+<rect x="175" y="112" width="147.3" height="40" fill="#2563eb" rx="3"/>
+<text x="163" y="137.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">G1 무개조 (헤드라인)</text>
+<text x="332.345" y="130.0" font-size="13" fill="#2563eb" text-anchor="start" font-weight="700">57mm</text>
+<text x="332.345" y="146.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">체고 793mm 의 7.2%</text>
+<rect x="175" y="166" width="165.4" height="40" fill="#0ea5e9" rx="3"/>
+<text x="163" y="191.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">G1 + 스윙 kp x1.3</text>
+<text x="350.44" y="184.0" font-size="13" fill="#0ea5e9" text-anchor="start" font-weight="700">64mm</text>
+<text x="350.44" y="200.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">클린 통과, 대가 없음</text>
+<rect x="175" y="220" width="193.9" height="40" fill="#38bdf8" rx="3"/>
+<text x="163" y="245.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">G1 + action_scale 0.28</text>
+<text x="378.875" y="238.0" font-size="13" fill="#38bdf8" text-anchor="start" font-weight="700">75mm</text>
+<text x="378.875" y="254.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">휘청이며 통과, 속도 -19%</text>
+<rect x="175" y="274" width="387.8" height="40" fill="#dc2626" rx="3"/>
+<rect x="562.8" y="274" width="77.5" height="40" fill="#dc2626" opacity="0.35" rx="3"/>
+<text x="163" y="299.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">실제 건물 계단</text>
+<text x="650.3" y="292.0" font-size="13" fill="#dc2626" text-anchor="start" font-weight="700">150~180mm</text>
+<text x="650.3" y="308.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">건축 기준 150~180mm</text>
+<text x="20" y="414" font-size="12" fill="#6b7280" text-anchor="start" font-weight="normal">다리가 2.9배 긴데 체고 대비로는 Go1의 절반 — 다리 길이로 설명되지 않는 벽이다.</text>
+</svg>

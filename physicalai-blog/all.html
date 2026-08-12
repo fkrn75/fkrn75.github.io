@@ -87,13 +87,18 @@ footer{margin-top:3.2em;padding-top:1.5em;border-top:1px solid var(--border);col
 ────────┼─────────────────────────────────────────────────
 08-05   ┤ Go1      헤드리스 데모 8종을 Unity 로 이식         ← 14~21편
         │            계단 / A-frame·시소 / 동적장애물 / 외란
-        ┴            조종 / 부하 / 도약 / 군집 + 결산</code></pre>
+        │            조종 / 부하 / 도약 / 군집 + 결산
+────────┼─────────────────────────────────────────────────
+08-08   ┤ G1       색 인식 분류 — 카메라로 목적지 고르기      ← 22편
+08-12   ┴ G1       계단 한계 57mm 실측 → 튜닝 → MJX 재학습   ← 23편</code></pre>
 <hr>
 <h2>목차</h2>
-<table><thead><tr><th>#</th><th>제목</th><th>다루는 범위</th><th>상태</th></tr></thead><tbody><tr><td>00</td><td>(이 문서) 시리즈 개요</td><td>전체 지도·읽는 법</td><td>✅</td></tr><tr><td>01</td><td><a href="#ch-01">모든 것의 시작 — 3DGS 렌더링과 데이터 파이프라인</a></td><td>Phase 1~3 + WebGPU</td><td>✅</td></tr><tr><td>02</td><td><a href="#ch-02">첫 로봇 팔과 RL 파이프라인</a></td><td>Phase 4~5 (URDF Panda·PhysX·Gym·PPO·Vision)</td><td>✅</td></tr><tr><td>03</td><td><a href="#ch-03">로봇-독립 아키텍처와 RCAB 물리</a></td><td>Phase 6 (IRobotController·RobotSetupProfile·21종)</td><td>✅</td></tr><tr><td>04</td><td><a href="#ch-04">멀티로봇·Sorting·Handover·브라우저 시연</a></td><td>Phase 7 (1001 에피소드·웹 데모 안정화)</td><td>✅</td></tr><tr><td>05</td><td><a href="#ch-05"><strong>벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</strong></a></td><td>ADR-0008/0009 (전환점)</td><td>✅</td></tr><tr><td>06</td><td><a href="#ch-06">MuJoCo Phase A — 5단계의 검증</a></td><td>Plugin→Reach→Push→Headless→데이터</td><td>✅</td></tr><tr><td>07</td><td><a href="#ch-07">Phase B — 로봇 6종 라인업 마이그레이션</a></td><td>Panda→UR5e→Doosan→myCobot→SO-ARM101</td><td>✅</td></tr><tr><td>08</td><td><a href="#ch-08">myCobot 4-bar 그리퍼 closure 대장정</a></td><td>B-post 그리퍼 (가장 긴 삽질)</td><td>✅</td></tr><tr><td>09</td><td><a href="#ch-09">mycobot push 67~100% 여정</a></td><td>B-post push (v11~v12-A14)</td><td>✅</td></tr><tr><td>10</td><td><a href="#ch-10">VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</a></td><td>ADR-0012/0013, G1~G4</td><td>✅</td></tr><tr><td>11</td><td><a href="#ch-11">치트를 걷어내니 성능이 올라갔다 — 휴머노이드 파지의 두 가지 거짓말</a></td><td>G1 로코매니퓰레이션, 토크 제한 + 좌표 정합</td><td>✅</td></tr><tr><td>12</td><td><a href="#ch-12">MuJoCo 위에서 휴머노이드를 테스트하다 — 걷기·집기·놓기를 한 줄로 잇기</a></td><td>G1 연속 동작 73초, 큐브 6개 색깔 분류, 물리/재생 구분과 검증 절차</td><td>🔄 진행 중</td></tr><tr><td>13</td><td><a href="#ch-13">MuJoCo 위에서 네 다리를 테스트하다 — Go1 아레나 코스, 그리고 완주가 완주가 아니었던 사건</a></td><td>Go1 아레나 순회 코스, 관통 검증 게이트</td><td>✅</td></tr></tbody></table>
+<table><thead><tr><th>#</th><th>제목</th><th>다루는 범위</th><th>상태</th></tr></thead><tbody><tr><td>00</td><td>(이 문서) 시리즈 개요</td><td>전체 지도·읽는 법</td><td>✅</td></tr><tr><td>01</td><td><a href="#ch-01">모든 것의 시작 — 3DGS 렌더링과 데이터 파이프라인</a></td><td>Phase 1~3 + WebGPU</td><td>✅</td></tr><tr><td>02</td><td><a href="#ch-02">첫 로봇 팔과 RL 파이프라인</a></td><td>Phase 4~5 (URDF Panda·PhysX·Gym·PPO·Vision)</td><td>✅</td></tr><tr><td>03</td><td><a href="#ch-03">로봇-독립 아키텍처와 RCAB 물리</a></td><td>Phase 6 (IRobotController·RobotSetupProfile·21종)</td><td>✅</td></tr><tr><td>04</td><td><a href="#ch-04">멀티로봇·Sorting·Handover·브라우저 시연</a></td><td>Phase 7 (1001 에피소드·웹 데모 안정화)</td><td>✅</td></tr><tr><td>05</td><td><a href="#ch-05"><strong>벽에 부딪히다 — RCAB push의 한계와 MuJoCo 전환</strong></a></td><td>ADR-0008/0009 (전환점)</td><td>✅</td></tr><tr><td>06</td><td><a href="#ch-06">MuJoCo Phase A — 5단계의 검증</a></td><td>Plugin→Reach→Push→Headless→데이터</td><td>✅</td></tr><tr><td>07</td><td><a href="#ch-07">Phase B — 로봇 6종 라인업 마이그레이션</a></td><td>Panda→UR5e→Doosan→myCobot→SO-ARM101</td><td>✅</td></tr><tr><td>08</td><td><a href="#ch-08">myCobot 4-bar 그리퍼 closure 대장정</a></td><td>B-post 그리퍼 (가장 긴 삽질)</td><td>✅</td></tr><tr><td>09</td><td><a href="#ch-09">mycobot push 67~100% 여정</a></td><td>B-post push (v11~v12-A14)</td><td>✅</td></tr><tr><td>10</td><td><a href="#ch-10">VLA 데이터 생성 — 4-Gate와 LeRobot v3.0</a></td><td>ADR-0012/0013, G1~G4</td><td>✅</td></tr><tr><td>11</td><td><a href="#ch-11">치트를 걷어내니 성능이 올라갔다 — 휴머노이드 파지의 두 가지 거짓말</a></td><td>G1 로코매니퓰레이션, 토크 제한 + 좌표 정합</td><td>✅</td></tr><tr><td>12</td><td><a href="#ch-12">MuJoCo 위에서 휴머노이드를 테스트하다 — 걷기·집기·놓기를 한 줄로 잇기</a></td><td>G1 연속 동작 73초, 큐브 6개 색깔 분류, 물리/재생 구분과 검증 절차 (배치·수치는 이후 <a href="#ch-22">22편</a>에서 정정)</td><td>✅</td></tr><tr><td>13</td><td><a href="#ch-13">MuJoCo 위에서 네 다리를 테스트하다 — Go1 아레나 코스, 그리고 완주가 완주가 아니었던 사건</a></td><td>Go1 아레나 순회 코스, 관통 검증 게이트</td><td>✅</td></tr></tbody></table>
 <h3>14~21편 — Go1 데모 8종의 Unity 이식</h3>
 <p>화면 없는 MuJoCo에서 만든 데모 8종을 Unity로 옮긴 기록. 여덟 편 내내 같은 질문이 돌아온다 — <strong>계측기가 "위반 0"이라고 말할 때, 그게 진짜인가 계측기가 죽은 건가.</strong></p>
 <table><thead><tr><th>#</th><th>제목</th><th>다루는 범위</th><th>상태</th></tr></thead><tbody><tr><td>14</td><td><a href="#ch-14">화면 없는 곳에서 화면 있는 곳으로 — 8종 이식의 첫 삽</a></td><td>② 계단. 관통 계측기 신설과 자기검증, 판정 기준 정합</td><td>✅</td></tr><tr><td>15</td><td><a href="#ch-15">실패를 재현한다는 것</a></td><td>③ A-frame·시소. 실패까지 재현, 환경 초기화 누락</td><td>✅</td></tr><tr><td>16</td><td><a href="#ch-16">우연히 통과한 것을 성공이라 부를 뻔했다</a></td><td>⑧ 동적 장애물. 같은 숫자 다른 의미, 판단 주기 차이</td><td>✅</td></tr><tr><td>17</td><td><a href="#ch-17">경계까지 맞은 날</a></td><td>① 외란 복구. 버티는 값과 무너지는 값이 같은 자리</td><td>✅</td></tr><tr><td>18</td><td><a href="#ch-18">코드로 누른 것과 사람이 누른 것</a></td><td>⑦ 실시간 조종. 검증 가능한 것과 아닌 것의 경계</td><td>✅</td></tr><tr><td>19</td><td><a href="#ch-19">무게는 맞았는데 자리가 틀렸다</a></td><td>④ 부하 운반. 좌표축 스왑, 싼 검사가 못 보는 것</td><td>✅</td></tr><tr><td>20</td><td><a href="#ch-20">안 된 것을 안 됐다고 쓰기</a></td><td>⑤ 연속 도약. 유일한 부분 재현, 상수를 만지지 않기</td><td>✅</td></tr><tr><td>21</td><td><a href="#ch-21">한 대를 전제한 설계가 네 대에서 깨질 때</a></td><td>⑥ 군집 4대 + <strong>8종 결산</strong></td><td>✅</td></tr></tbody></table>
+<h3>22편 — 다시 G1으로</h3>
+<table><thead><tr><th>#</th><th>제목</th><th>다루는 범위</th><th>상태</th></tr></thead><tbody><tr><td>22</td><td><a href="#ch-22"><strong>카메라로 색을 보고 목적지를 고르게 만들기</strong></a></td><td>G1 색 무작위화 + 렌더 픽셀 색 인식, 이미 공개한 데모에 숨어 있던 −26.2mm 관통 결함 해결, 계측기를 두 번 의심한 일</td><td>✅</td></tr><tr><td>23</td><td><a href="#ch-23"><strong>계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽</strong></a></td><td>계단 한계 실측(57mm)과 판정기 3중 결함, 제어 튜닝 75mm, MJX 재학습과 <code>feet_phase</code> 보상 결함, 키모도 계단 모션 탈락</td><td>✅</td></tr></tbody></table>
 <hr>
 <h2>기술 스택</h2>
 <ul><li><strong>엔진/런타임</strong>: Unity 6.2 (6000.2.x), URP, Burst/Job(DOTS)</li><li><strong>물리</strong>: (1기) Havok + 자체 RCAB / (2기) MuJoCo 3.8 Plugin (Windows native dll)</li><li><strong>로봇</strong>: URDF/MJCF 임포트, 6-DOF IK(Jacobian Transpose / Python mink)</li><li><strong>데이터</strong>: HDF5 + LeRobot(v2.0→v3.0) + RLDS TFRecord</li><li><strong>배포</strong>: WebGL/WebGPU 브라우저 + Headless 서버 (WS 스트리밍)</li><li><strong>Python</strong>: MuJoCo / mink / h5py / lerobot, uv 가상환경</li><li><strong>작업 방식</strong>: Claude Code 기반 에이전트 오케스트레이션 + ADR로 의사결정 박제</li></ul>
@@ -1839,6 +1844,170 @@ Unity    : Play 시작 → 즉시 [전진 2초 측정]</code></pre>
 <p>남은 두 벽은 12편에서 적은 것과 같다 — <strong>정면에서 물리로 집는 것</strong>과 <strong>인식·판단의 다음 단계</strong>. 이번 편은 그중 인식 쪽으로 한 걸음 나간 것이고, "판단"은 여전히 규칙 매핑 하나뿐이다.</p>
 <p>12편의 원래 수치는 그 시점 기준으로 남겨 두었고, 이번 배치 변경 경위는 위 §4~§6에 적었다.</p>
 <hr>
+<p>여기까지 G1이 한 일은 전부 <strong>평지 위</strong>에서다. 다음 편은 그 평지를 벗어나면 어떻게 되는지를 잰 기록이다 — 계단 앞에 세워 놓고 <strong>오를 수 있는 단높이의 상한</strong>을 찾았다. 이번 편처럼 "됐다"로 끝나지 않는다. 실제 건물 계단은 못 오른다는 결론이 나왔고, 그 대신 <strong>왜 못 오르는지</strong>를 확실히 알아냈다.</p>
+<p>→ <a href="#ch-23">23편. 계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽을 재고, 넘어보려 한 기록</a></p>
+<hr>
+<blockquote><p>이 시리즈의 다른 글: <a href="#top">목차</a></p></blockquote>
+</section>
+<hr class="chsep">
+<section id="ch-23" class="chapter">
+<h1>23편. 계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽을 재고, 넘어보려 한 기록</h1>
+<blockquote><p>시리즈: <a href="#top">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 계단 한계 실측 → 제어 튜닝 → MJX 재학습 → 모션 생성 우회 (2026-08-11 ~ 08-12) 한 줄 요약: G1이 오를 수 있는 단높이는 <strong>57mm</strong>다. 실제 건물 계단(150~180mm)의 3분의 1이다. 제어만 만져서 75mm까지 밀어봤고, GPU에 물리 24,576개를 띄워 정책을 새로 학습시켜 봤고, 생성 모델로 계단 모션을 만들어 봤다. <strong>셋 다 계단을 못 올랐다.</strong> 대신 왜 못 오르는지는 확실히 알아냈다.</p></blockquote>
+<hr>
+<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-57mm-success.mp4"></video><figcaption>G1 / 57mm 단 / vx=0.8 m/s — 훈련 범위 안에서 가능한 최선. 왼쪽은 전신, 오른쪽은 발목 근접뷰다. 단높이가 수십 mm라 근접뷰 없이는 계단이 화면에 보이지도 않는다</figcaption></figure></p>
+<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-60mm-fail.mp4"></video><figcaption>같은 조건에서 단을 3mm 올린 60mm. 앞으로 고꾸라진다. 57과 60 사이에 벽이 있다</figcaption></figure></p>
+<hr>
+<h2>0. 이 글을 읽는 법 — 이번 편은 실패담이다</h2>
+<p>앞선 22편까지는 대체로 "됐다"로 끝났다. 이번 편은 아니다. <strong>목표를 못 이뤘다.</strong></p>
+<p>그래서 먼저 말할 수 있는 것과 없는 것을 갈라 두겠다.</p>
+<ul><li>✅ "낮은 턱·문턱까지가 한계다"</li><li>✅ "그 한계가 정확히 몇 mm인지 쟀고, 왜 거기인지 원인을 찾았다"</li><li>❌ "계단을 오른다"</li><li>❌ "재학습으로 해결했다"</li></ul>
+<p>이 글의 값어치는 결과가 아니라 <strong>한계를 정직하게 재는 절차</strong>에 있다. 그 과정에서 판정기가 세 번 거짓말을 했고, 계측 단위를 두 번 잘못 잡았다. 그 여섯 번이 이 글의 진짜 내용이다.</p>
+<hr>
+<h2>1. 왜 "오르게 만들기"가 아니라 "재기"였나</h2>
+<p>처음 받은 요청은 "G1 계단 오르기"였다. 그런데 착수 전에 한 가지가 걸렸다.</p>
+<p><strong>우리는 이 정책을 학습시키지 않았다.</strong> <code>unitree_rl_gym</code>의 사전학습 정책(<code>motion.pt</code>)을 그대로 쓰고 있다. 즉 계단을 오를 수 있느냐는 우리가 정할 수 있는 게 아니라 <strong>이미 정해져 있는 것</strong>이고, 우리가 할 수 있는 건 그 값을 알아내는 것뿐이다.</p>
+<p>그래서 목표를 바꿨다. <strong>"오를 수 있는 단높이의 상한을 찾는다."</strong> 못 오르면 못 오른다고 쓰기로 했다.</p>
+<p>측정은 세 갈래로 잡았다.</p>
+<ol><li><strong>평지 스윙 클리어런스</strong> — 계단 없이 평지에서 정책이 발을 얼마나 드는가. 이게 단높이 한계의 1차 근사일 것이라는 가설.</li><li><strong>단 하나짜리 턱의 높이 스윕</strong> — vx 0.3/0.5/0.8/1.0에서 각각 성공/실패 경계를 좁힌다.</li><li><strong>연속 3단</strong> — 한 단이 되면 여러 단도 되는가.</li></ol>
+<p>명령속도는 정책 학습 config의 <code>commands.ranges.lin_vel_x = [-1.0, 1.0]</code>을 먼저 확인하고 <strong>그 안에서만</strong> 테스트했다. 1.2 m/s는 훈련 범위 밖이라 아예 안 돌렸다 — 외삽으로 나온 숫자는 숫자가 아니다.</p>
+<hr>
+<h2>2. 판정기가 세 번 거짓말했다</h2>
+<p>수치보다 이쪽이 먼저다. <strong>잘못된 자로 잰 57mm는 57mm가 아니기 때문이다.</strong></p>
+<h3>(1) 절대 높이로 낙상을 판정하면 계단 위에서는 안 통한다</h3>
+<p>원본 코드의 낙상 판정은 "골반 높이 &lt; 0.45m"였다. 평지에서는 맞다. <strong>계단에서는 완전히 무너진다</strong> — 3단째 위에 쓰러져 있는 로봇의 골반이 0.54m다. 임계값을 넘으니 "안 넘어졌다"가 된다.</p>
+<p>고쳤다. <code>terrain_z(x)</code>로 그 x좌표의 지형 높이를 구해서 <strong>지형 기준 상대높이</strong>로 판정한다. 계단은 우리가 지은 것이라 지형 높이가 x의 닫힌 식이다 — 조회 테이블도 필요 없다. 이 패턴은 <a href="#ch-13">13편</a>의 Go1 계단 러너에서 읽어 왔다.</p>
+<h3>(2) 관성이 결승선을 넘은 걸 성공으로 셌다</h3>
+<p>첫 스윕 결과에 이상한 게 있었다. <strong>50mm, 60mm, 80mm의 결과가 소수점 다섯 자리까지 똑같았다.</strong></p>
+<p>높이를 30mm나 바꿨는데 결과가 비트 단위로 같다는 건 물리가 아니라 <strong>판정이 높이를 안 보고 있다</strong>는 뜻이다. 열어 보니 <code>reach_top</code>이 뜨는 순간 시뮬레이션을 끊고 성공으로 기록하고 있었다. 로봇은 챌판을 들이받고 그 반동으로 몸이 앞으로 튕겨 나가면서 x좌표가 목표선을 넘었고, 판정기는 그 순간 만족하고 종료한 것이다.</p>
+<p>같은 런의 다른 채널을 보니 명백했다 — <strong>챌판 강타 427회, 접촉 법선 z=0.0(완전 수직면), 골반이 정상보다 116mm 낮음.</strong></p>
+<p>고친 방법은 단순하다. 목표선을 넘어도 <strong>2초 더 지켜본다</strong>(<code>CONFIRM_WINDOW_S = 2.0</code>). 그 2초 안에 무너지면 실패다.</p>
+<h3>(3) 0mm 대조군에 유령 관통이 4번 찍혔다</h3>
+<p>계단 높이 0mm — 즉 그냥 평지 — 대조군에서 챌판 강타가 4회 잡혔다. 챌판이 없는데 챌판을 때린 것이다.</p>
+<p>"노이즈겠지"로 넘기지 않고 접촉 하나하나를 열었다. 전부 x=1.8003~1.8005m, 깊이 0.6~1.2mm, 법선 z가 0.42~0.48이었다. <strong>진입 패드와 첫 단이 같은 높이에서 맞닿는 이음매</strong>에서 나온 접촉 법선 아티팩트였다. 높이가 0일 때는 단 geom 자체를 안 만들도록 바꿔서 없앴다.</p>
+<blockquote><p>이 세 개를 다 고치기 전의 산출물은 지우지 않고 <code>_INVALID_</code> 접두어를 붙여 남겨 뒀다. 어떤 버그가 어떤 숫자를 만들었는지가 그 자체로 기록이다.</p></blockquote>
+<hr>
+<h2>3. 57mm</h2>
+<p>판정기를 고치고 다시 쟀다.</p>
+<table><thead><tr><th>vx (m/s)</th><th>마지막 클린 성공</th><th>첫 실패</th></tr></thead><tbody><tr><td>0.3</td><td>46mm (2/2)</td><td>50mm 완전실패</td></tr><tr><td>0.5</td><td>46mm (3/3)</td><td>48mm 완전실패</td></tr><tr><td><strong>0.8</strong></td><td><strong>57mm (3/3)</strong></td><td>58mm에서 1/3만 성공, 59mm+ 완전실패</td></tr><tr><td>1.0 (훈련범위 상단)</td><td>56mm (3/3)</td><td>58~62mm 회색지대, 62mm 완전실패</td></tr></tbody></table>
+<p><strong>헤드라인: 훈련범위 안 최선조건(vx=0.8)에서 57mm.</strong></p>
+<p>0.8과 1.0의 1mm 차이는 시드 3개 해상도에서 의미가 없다. "0.8이 1.0보다 낫다"가 아니라 <strong>"0.8 부근에서 포화한다"</strong>가 정확한 서술이다.</p>
+<p><figure><img src="assets/23/01-57mm-crossing.jpg" alt="57mm 통과 순간. 발이 단 위(흰 영역)에 실제로 올라서 있다" loading="lazy"><figcaption>57mm 통과 순간. 발이 단 위(흰 영역)에 실제로 올라서 있다</figcaption></figure></p>
+<p><figure><img src="assets/23/02-60mm-collapse.jpg" alt="3mm 높은 60mm. 챌판에 걸려 앞으로 완전히 고꾸라졌다" loading="lazy"><figcaption>3mm 높은 60mm. 챌판에 걸려 앞으로 완전히 고꾸라졌다</figcaption></figure></p>
+<p>숫자만으로 끝내지 않는다는 원칙에 따라, 헤드리스 렌더러로 프레임을 뽑아 컨택트시트도 만들었다. 프레임마다 t·x·골반높이·직립도(up_z)·지형상대높이가 같이 찍혀 있어서, 눈으로 본 것과 판정기가 본 것을 한 화면에서 맞춰 볼 수 있다.</p>
+<p><figure><img src="assets/23/04-contactsheet-46mm-success.png" alt="46mm 성공(vx=0.5). 21장 전체에서 발이 단 위에 또렷이 올라서고 up_z가 0.996~1.0으로 유지된다" loading="lazy"><figcaption>46mm 성공(vx=0.5). 21장 전체에서 발이 단 위에 또렷이 올라서고 up_z가 0.996~1.0으로 유지된다</figcaption></figure></p>
+<p><figure><img src="assets/23/05-contactsheet-48mm-fail.png" alt="48mm 실패. #2~8에서 up_z가 0.999→0.705로 흔들리기 시작하고, #9부터 앞으로 고꾸라져 #12~21은 바닥에 옆으로 누워 있다. 숫자로 본 "완전 전도"가 눈으로도 완전 전도다" loading="lazy"><figcaption>48mm 실패. #2~8에서 up_z가 0.999→0.705로 흔들리기 시작하고, #9부터 앞으로 고꾸라져 #12~21은 바닥에 옆으로 누워 있다. 숫자로 본 "완전 전도"가 눈으로도 완전 전도다</figcaption></figure></p>
+<p>그런데 이 57mm가 어느 정도인지는, 넘어야 할 대상 옆에 놓아야 보인다.</p>
+<p><figure><img src="assets/23/chart-limits.svg" alt="" loading="lazy"></figure></p>
+<p><strong>실제 건물 계단은 단높이 150~180mm다.</strong> 최선조건의 57mm는 그 3분의 1이다. 연석이나 문턱까지가 한계라는 뜻이다.</p>
+<p>한 가지 더 눈에 걸린다. Go1(4족)의 같은 측정값은 40mm였다. 절대 높이로는 G1이 낫다. 그런데 <strong>체고 대비로는 Go1 14.4%, G1 7.2%로 절반</strong>이다. 다리가 2.9배 긴데 성적은 절반이다.</p>
+<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-150mm-real.mp4"></video><figcaption>G1 / 150mm — 실제 건물 계단의 가장 낮은 축. 오르는 시늉조차 못 한다</figcaption></figure></p>
+<hr>
+<h2>4. 왜 57mm인가 — 정책은 지형을 보지 못한다</h2>
+<p>다리 길이로 설명이 안 되니 다른 데를 봐야 했다. 정책의 관측 벡터를 열었다.</p>
+<pre><code>47차원 = 각속도 3 + 중력방향 3 + 명령 3 + 관절각 12 + 관절속도 12 + 이전행동 12 + sin/cos 위상 2</code></pre>
+<p><strong>지형 정보가 한 차원도 없다.</strong> 카메라도 없고, 높이맵도 없고, 앞에 뭐가 있는지 알려주는 채널이 아예 없다.</p>
+<p>게다가 마지막 두 차원 <code>sin/cos 위상</code>은 <strong>시계</strong>다. 발을 언제 들지가 접촉이 아니라 시간으로 정해져 있다. 그래서 로봇은 발이 뭔가에 닿을 때까지 기다릴 수가 없다. 정해진 박자에 다리를 앞으로 내밀 뿐이다.</p>
+<p>이 관점에서 보면 계단은 "오르는 것"이 아니다. <strong>평소대로 걷다가 뭔가에 부딪히는 것</strong>이다. 그러면 한계는 발이 자연스럽게 올라가는 높이여야 한다.</p>
+<p>그래서 평지에서 그걸 따로 쟀다 — <strong>스윙 발 클리어런스 42~49mm.</strong></p>
+<p>계단 스윕에서 나온 46~57mm와 사실상 같은 자리다. 계단을 한 번도 안 놓고 잰 값이 계단 실험의 답을 맞혔다. 두 독립 측정이 일치했으니, 57mm는 우연히 나온 숫자가 아니라 <strong>구조에서 나온 숫자</strong>다.</p>
+<hr>
+<h2>5. 재학습 없이 얼마나 미나 — 64mm, 그리고 75mm</h2>
+<p>그럼 학습을 건드리지 않고 제어만 만지면 어디까지 가나. 두 개를 돌렸다.</p>
+<table><thead><tr><th>조정</th><th>새 한계</th><th>등급</th><th>대가</th></tr></thead><tbody><tr><td>(기준) 무개조</td><td>57mm</td><td>클린</td><td>—</td></tr><tr><td>스윙 관절 kp ×1.3 (hip_pitch·knee만, 발목 미터치)</td><td><strong>64mm</strong> (+12%)</td><td><strong>클린</strong></td><td>없음. 속도도 소폭 증가</td></tr><tr><td>action_scale 0.25 → 0.28</td><td><strong>75mm</strong> (+32%)</td><td>휘청이며 통과</td><td>실제 속도 −19~20%</td></tr><tr><td>둘 조합</td><td>80mm</td><td>휘청임</td><td>측면 드리프트 3배</td></tr></tbody></table>
+<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-64mm-tuned.mp4"></video><figcaption>스윙 kp를 1.3배 올린 것만으로 64mm를 깨끗이 넘는다. 학습은 건드리지 않았다</figcaption></figure></p>
+<p><figure><img src="assets/23/06-contactsheet-tuned-64mm.png" alt="kp ×1.3, 64mm 통과 컨택트시트. 골반높이 0.80~0.85m가 챌판 통과 구간 내내 유지된다" loading="lazy"><figcaption>kp ×1.3, 64mm 통과 컨택트시트. 골반높이 0.80~0.85m가 챌판 통과 구간 내내 유지된다</figcaption></figure></p>
+<p>여기서 조심해야 할 게 두 가지 있다.</p>
+<p><strong>kp는 단조 개선이 아니다.</strong> 1.3이 최선이고, 1.6으로 올리면 64mm는 유지하되 클린→휘청임으로 품질이 떨어진다. 2.0에서는 대조군(평지)부터 휘청이기 시작하고 58mm부터 측면 이탈이 다발한다. "더 올리면 더 좋아지겠지"가 안 통한다.</p>
+<p><strong>action_scale은 훨씬 더 급하다.</strong> 0.30에서 이미 평지 회귀가 붕괴하고(vx=0.3에서 전진거리 −77%), 0.35·0.40은 완전 낙상이다. 0.26~0.28 구간만 안전지대다.</p>
+<h3>대조군이 실제로 무언가를 잡아냈다</h3>
+<p>이 실험에서 가장 값어치 있던 결정은 <strong>모든 조건마다 계단 높이 0mm 대조군을 같은 하네스 안에 넣은 것</strong>이었다.</p>
+<p><code>action_scale=0.27</code>은 별도로 돌린 6초짜리 평지 체크에서 멀쩡히 통과했다. 그런데 <strong>계단 하네스 안의 0mm 대조군에서는 3/3 전부 넘어졌다.</strong> 짧은 평지 체크로는 못 잡는 지연성 불안정이 있었다는 뜻이다.</p>
+<p>짧은 검사가 통과했다고 안심하면 안 된다. <strong>검사 조건이 본 실험과 다르면, 그 통과는 본 실험에 대해 아무 말도 하지 않는다.</strong></p>
+<h3>씬 경계를 의심받고 재검증한 일</h3>
+<p>컨택트시트를 판정 종료 시점보다 길게(6초 이상) 뽑아 보니, 성공 케이스도 마지막 1~2프레임에서 갑자기 쓰러졌다. 확인해 보니 계단과 무관했다 — 착지 평탄부가 1.5m라 x=3.7m에서 끝나는데, vx=0.8로 그 이상 걸으면 <strong>바닥이 없는 데로 걸어나가 떨어지는</strong> 것이었다.</p>
+<p>문제는 그 다음 지적이었다. 판정 종료 시점의 x와 평탄부 끝이 거의 같은 자리라, <strong>헤드라인이 걸린 경계 높이에서 진짜 계단 실패가 평탄부 낙상으로 오염됐을 수 있다</strong>는 것.</p>
+<p>재검증했다. 씬 생성기가 평탄부 길이를 이미 인자로 받고 있어서, 경계 높이만 골라 1.5m와 4.0m 두 조건으로 각 3시드씩 다시 돌려 트라이얼 단위로 비교했다.</p>
+<p><strong>13개 조건 전부 결과가 소수점까지 동일했다.</strong> 평탄부 끝에서 떨어진 사례(<code>pelvis_z &lt; 0</code>)는 0건. 유일하게 평탄부 근처에서 넘어진 1건도 평탄부를 4m로 늘렸을 때 <strong>똑같은 x, 똑같은 골반높이에서 똑같이</strong> 넘어졌다. 씬 경계 아티팩트는 실재하지만 <strong>판정 구간 밖의 일</strong>이었고, 헤드라인 숫자는 바뀌지 않았다.</p>
+<blockquote><p>이 글의 영상들도 평탄부를 4m로 늘려 다시 렌더한 것이다. 1.5m 그대로 찍으면 성공 케이스가 판정 이후에 화면 밖으로 떨어져서, 계단 실패처럼 보이기 때문이다. 판정 결과는 위 재검증대로 두 조건이 동일하다(57mm 3/3 성공, 60mm 3/3 실패).</p></blockquote>
+<hr>
+<h2>6. 그럼 재학습하면? — GPU에 물리 24,576개를 띄우기까지</h2>
+<p>제어 튜닝의 천장이 75mm로 보였다. 실제 계단까지는 2배가 남았다. 이 격차는 잔재주로 메울 크기가 아니다. <strong>정책을 다시 학습시키는 것 말고는 길이 없었다.</strong></p>
+<p>네 갈래를 검토했고 셋이 탈락했다.</p>
+<table><thead><tr><th>경로</th><th>판정</th><th>이유</th></tr></thead><tbody><tr><td>현 repo (legged_gym + IsaacGym)</td><td>❌</td><td>IsaacGym Preview는 <strong>Linux 전용 + 단종</strong>. 게다가 <code>create_sim()</code>이 지형 분기를 들어내고 평지 생성만 호출한다 — <strong><code>G1RoughCfg</code>는 이름만 Rough고, 그 안의 "계단 60%" 커리큘럼은 죽은 설정값</strong>이었다</td></tr><tr><td>Isaac Lab</td><td>❌</td><td>Isaac Sim 5.1 최소 VRAM 16GB vs 우리 8GB</td></tr><tr><td>기성 정책 조달</td><td>❌</td><td>공개된 G1 체크포인트가 전부 평지 학습이거나 관측 구조가 다름</td></tr><tr><td><strong>MJX (mujoco_playground)</strong></td><td>✅</td><td><strong>학습·배포 둘 다 MuJoCo → sim2sim 격차 0</strong></td></tr></tbody></table>
+<p>두 번째 줄이 특히 아팠다. <strong>설정 파일에 "계단 60%"라고 쓰여 있는데 코드가 그걸 안 읽는다.</strong> 설정값을 읽고 "아 계단 학습이 되어 있구나"라고 믿었다면 그대로 속았을 것이다.</p>
+<p>MJX를 골랐다. JAX는 Windows 네이티브 CUDA를 지원하지 않아서 WSL2로 갔다. 설치하고 실측했다.</p>
+<ul><li><strong>최대 병렬 환경 24,576개</strong> (32,768에서 OOM)</li><li><strong>피크 96,000 steps/sec</strong></li><li>학습 소요 추정 <strong>3시간~하루</strong></li></ul>
+<p>RTX 4060 랩탑 8GB로 이 정도면 충분했다. <strong>판정: 조건부 가능.</strong></p>
+<h3>진짜 막은 건 GPU가 아니라 우리 XML 두 줄이었다</h3>
+<p>정작 컴파일이 안 됐다.</p>
+<ol><li><code>NotImplementedError: (mjGEOM_CYLINDER, mjGEOM_MESH) collisions not implemented</code> — 범인은 <strong>어깨 장식 실린더 4개</strong>였다. 보이기만 하면 되는 장식인데 충돌 그룹에 들어가 있었다. <code>contype=0</code>으로 빼니 통과. <a href="#ch-22">22편</a>에서 겪은 것과 정확히 같은 유형이다.</li><li>고쳐도 <strong>환경 1개조차 6GB OOM</strong>. mesh geom 20개가 전부 같은 충돌 그룹이라 mesh-mesh 쌍이 폭증한 것. 자기충돌을 끄고 발바닥↔바닥만 남기니(보행 RL 표준 관행) 정상화됐다.</li></ol>
+<p>🔴 이 수정은 <strong>원본이 아니라 사본</strong>(<code>g1_12dof_mjx.xml</code>)에 했다. 현재 데모가 쓰는 경로를 건드리면 다음 사람이 속는다. 원본 md5는 작업 전후로 동일하다.</p>
+<h3>설치하며 겪은 것</h3>
+<ul><li><code>jax[cuda12]</code>가 366.5MB 휠에서 계속 죽었다. <strong>pip은 부분 다운로드를 이어받지 않아</strong> 재시도해도 매번 0부터다. 실패한 휠만 <code>wget -c</code>로 이어받아 로컬 설치가 정답이다. 그리고 <strong>pip 캐시를 지우면 안 된다</strong> — 재시도 때 나머지가 전부 재사용된다.</li><li>🔴 그런데 진짜 원인은 따로 있었다. <strong>동시에 20GB짜리 모델을 받고 있었다.</strong> "네트워크가 불안정하다 → 이 경로는 부(否)"로 결론내기 전에, <strong>우리가 만든 경합인지부터</strong> 봐야 했다.</li><li>jax 0.11.0이 <code>device_put_replicated</code>를 하드 삭제했는데 brax 0.14.2(최신)가 아직 호출한다. site-packages를 고치는 대신 <strong>런타임 shim 2줄</strong>로 우회했다. GPU가 1개라 복제가 사실상 no-op이라 의미론적 위험이 작다는 근거를 확인하고 진행했다.</li></ul>
+<hr>
+<h2>7. <code>feet_phase</code> — 이름으로 훑는 점검이 놓친 자리</h2>
+<p>학습이 돌기 시작했는데 계단을 못 올랐다. 보상 함수를 뒤졌다.</p>
+<p><code>base_height</code>, <code>feet_height</code>, <code>lin_vel_z</code> — 높이가 들어간 항은 전부 가중치 0이었다. 안심했다. <strong>그게 틀렸다.</strong></p>
+<p>진범은 <code>feet_phase</code>였다. 활성 항 중 가중치가 가장 높은(1.0) 항이다.</p>
+<pre><code class="language-python">foot_z = data.site_xpos[self._feet_site_id][..., -1]   # 월드 절대 z
+rz = gait.get_rz(phase, swing_height=foot_height)      # 보행 위상만, 지형 정보 없음
+reward = jp.exp(-jp.sum(jp.square(foot_z - rz)) / 0.01)</code></pre>
+<p>발 높이를 <strong>월드 절대 좌표</strong>로 재고, 목표 높이는 <strong>보행 위상만 보고</strong> 만든다. 지형은 어느 쪽에도 안 들어간다.</p>
+<p><figure><img src="assets/23/chart-feet-phase.svg" alt="" loading="lazy"></figure></p>
+<p>180mm 단 위에 발을 올리면 보상이 <code>exp(-3.24) ≈ 0.04</code>가 된다. 평지에서 1.0이던 것이다.</p>
+<p><strong>로봇이 계단을 오를 때마다 벌을 받고 있었다.</strong> 오르지 말라고 가르치면서 오르라고 시킨 셈이다.</p>
+<p>🔴 여기서 배운 것: <strong>보상 항은 이름으로 훑어서는 감사할 수 없다.</strong> 이 항의 이름에는 height도, z도, terrain도 없다. 구현을 열어야만 보인다.</p>
+<p>고쳤다. 목표 높이를 지형 상대로 바꾸고, 현재 단과 다음 단 중 높은 쪽을 보게 했다(계단은 우리가 설계하므로 지형 고도가 x의 닫힌 식이다 — 조회가 필요 없다). 계단 경계에서의 목표 점프가 2.18배→1.79배로 완화됐고, <strong>평지 구간에서는 기존과 불일치 0.000000</strong>을 확인했다.</p>
+<hr>
+<h2>8. 프레임워크를 통째로 바꿔도 같은 자리였다</h2>
+<p>평지 기준선을 200M step 학습시켜 정상 동작을 확인했다(경로적분 0.4624 m/s, 60초 무낙상 — 기존 12DOF 정책의 97%). 그리고 이 <strong>새 정책</strong>으로 계단 한계를 다시 쟀다.</p>
+<p>새 정책은 옛것과 거의 모든 게 다르다. 프레임워크(IsaacGym→MJX), 자유도(12→29), 관측 차원(47→103), 학습 코드까지.</p>
+<p><strong>그런데 계단 한계가 40~60mm였다.</strong> 옛 12DOF 정책의 57mm와 같은 자리다.</p>
+<p>이건 실망스러운 결과이면서 동시에 4장의 가설에 대한 확증이다. <strong>한계는 정책의 구조나 자유도에서 오는 게 아니라, 지형을 못 보는 것에서 온다.</strong> 눈이 없는 한 무엇을 바꿔도 같은 벽에 선다.</p>
+<p>이후 계단 커리큘럼을 1~2단계 돌렸으나 60mm를 넘기지 못했다. <strong>여기서 시간이 끝났다.</strong></p>
+<hr>
+<h2>9. 생성 모델로 우회하기 — 키모도 계단 모션</h2>
+<p>학습이 막힌 동안 다른 길도 열어 뒀다. <a href="#ch-12">12편</a>에서 쓴 키모도(Kimodo) 모션 생성으로 계단 오르는 동작을 직접 만들어 참조로 삼는 방안이다.</p>
+<p>먼저 사실을 하나 정정해야 한다. 그동안 사내 비공개 툴로 알고 있었는데, <strong>키모도는 NVIDIA 오픈소스</strong>(<code>nv-tlabs/kimodo</code>)이고 <strong>G1이 공식 지원 스켈레톤</strong>이다. 직접 설치해서 돌릴 수 있다. 전부 GPU에 올리면 17GB가 필요해 불가능하지만, <strong>텍스트 인코더만 CPU로 내리면 3GB 미만</strong>으로 떨어진다. 과거 사내 구성이 정확히 이것이었다.</p>
+<p>설치하고 5개 시드로 8초짜리 계단 등반 모션을 뽑았다. 결과 자체는 나쁘지 않았다 — 골반이 클립당 1.26~1.60m <strong>실제로 상승</strong>했고(제자리 행진이 아니다), 좌우 교대도 정상이었다.</p>
+<p>문제는 그 다음이었다. <strong>한 발이 착지할 때마다 얼마나 올라가는가</strong>를 쟀다.</p>
+<p><figure><img src="assets/23/chart-kimodo-landing.svg" alt="" loading="lazy"></figure></p>
+<p>중앙값은 109mm로 그럴듯했다. 그런데 <strong>가장 균일한 시드·구간</strong>을 골라 그 높이로 계단을 지어 재생했더니, 처음 3걸음은 +9~24mm로 맞다가 다음 3걸음에서 +139~257mm로 벌어지고 클립 끝에는 +470mm까지 발산했다.</p>
+<p><strong>표준편차 90mm에 평균이 96mm다.</strong> 흔들림이 값 자체만큼 크다. 상수 오프셋으로 흡수할 수 있는 종류의 오차가 아니다.</p>
+<p>원인은 <strong>리타깃 스케일</strong>로 보인다. 사람의 절대 이동량을 G1의 짧은 다리(엉덩이→발목 0.656m)에 맞춰 줄이지 않은 것이다. 109mm는 다리 길이의 17%인데, 사람 기준(180mm / 0.85m ≈ 21%)과 비교하면 절대량이 과하다. 스윙 발 높이를 <strong>정책과 같은 자로</strong>(지지발 접지면 기준) 다시 재니 중앙값 106mm — 정책의 42~49mm의 2.2배였다. 단높이 비(109 vs 57 ≈ 1.9배)와 일관된다.</p>
+<blockquote><p>여기서 나 자신을 한 번 정정해야 했다. 처음에 "키모도가 실제 계단보다 높이 오른다(208mm)"고 썼는데, 208mm는 <strong>보폭당</strong> 값이었다. 계단 단높이에 해당하는 건 <strong>착지당</strong> 값이고 그건 109mm로, 실제 계단보다 오히려 낮다.</p></blockquote>
+<p><strong>판정: 계단 시공 기준으로는 탈락.</strong> 다만 모방학습 참조로는 아직 유효할 수 있다 — 정확한 궤적 추종이 아니라 동작 스타일 분포를 배우는 용도라면, 리타깃 스케일 보정을 선행한 뒤 쓸 수 있다.</p>
+<hr>
+<h2>10. 계측 단위를 또 두 번 놓쳤다</h2>
+<p>이번 편은 계측 실수 모음이기도 하다. 위의 판정기 3건 말고 두 개가 더 있었다.</p>
+<h3>(1) world-x로 재서 "82% 하락"이 나왔다</h3>
+<p>계단 학습이 평지 성능을 얼마나 깎았는지 보려고 전진 속도를 쟀더니 <strong>82% 하락</strong>이 나왔다. 재앙 수준이다.</p>
+<p>그런데 옆 숫자가 이상했다. <strong>측면 드리프트 10.4m가 전진 5.0m보다 컸다.</strong> 옆으로 더 많이 갔다는 뜻이다.</p>
+<p>로봇이 휘어 걷고 있었고, 그걸 world-x 축에 투영하니 짧게 나온 것이었다. <strong>경로적분</strong>(매 스텝 이동거리의 합)으로 다시 재니 실제 하락은 <strong>35%</strong>였다(0.4624 → 0.3005).</p>
+<p>같은 계열의 버그를 이 세션에서 두 번 겪었다. <a href="#ch-13">13편</a>의 Go1 yaw drift와 뿌리가 같다 — <strong>헤딩홀드가 없는 로봇의 속도를 world-x로 재면 안 된다.</strong></p>
+<h3>(2) 성공 판정을 종료코드로 했다가 두 번 속았다</h3>
+<p>설치 검증에서 두 번 연속으로 속았다.</p>
+<pre><code class="language-bash">pip install ... | tail -40          # 파이프가 exit code 를 가린다
+pip install ... ; echo EXIT=$?      # $? 가 명령 작성 시점에 전개돼 EXIT=0 리터럴이 박힌다</code></pre>
+<p>두 번째가 특히 고약하다. <strong>명령이 실패해도 항상 <code>EXIT=0</code>을 출력한다.</strong> 로그만 보면 성공이다.</p>
+<p>바꾼 방법: 종료코드를 안 믿고 <strong>실물 3종</strong>으로 판정한다. ① <code>du -sh venv</code>가 수 GB인가(빈 venv 13MB가 판별자) ② 로그에 <code>Successfully installed</code>가 있나 ③ <code>pip list</code>에 실제로 잡히나.</p>
+<hr>
+<h2>11. 정직하게 남은 것</h2>
+<p>이번 작업이 답하지 못한 것을 그대로 적는다.</p>
+<ul><li><strong>60mm 계단 학습 미통과.</strong> 커리큘럼 1~2단계를 돌렸으나 목표에 도달하지 못했다.</li><li><strong>계단 학습이 평지 속도를 35% 깎는다.</strong> <code>feet_phase</code> 탓이 아니라는 것까지는 확인했다(학습 길이를 맞춘 비교로 분리). 남은 후보는 단일 태스크 망각·특화이고, 다음 수는 평지를 섞어 넣는 리허설이다.</li><li>🔴 <strong>그리고 가장 중요한 것 — 위 비교들이 전부 n=1이고 비단조다.</strong> 60mm는 25M step에서 도달했다가 50M step에서 못 하고, yaw는 36°→−46°→−109°→+154°로 부호까지 뒤집힌다. <strong>지금 비교하던 0.305 대 0.318이 노이즈를 넘는지 아직 모른다.</strong> 노이즈 바닥을 재고 다중 시드 프로토콜을 세우기 전까지, 이 세션의 조건 비교 상당수는 유효성이 미확정이다.</li></ul>
+<p>마지막 줄이 이 글에서 제일 불편한 문장이다. 그래도 써 둔다. <strong>재보기 전에는 "개선됐다"고 말할 수 없기 때문이다.</strong></p>
+<hr>
+<h2>12. 남는 것</h2>
+<p>목표를 못 이룬 작업에서 가져갈 게 셋 있다.</p>
+<p><strong>하나. 한계를 재는 건 능력을 만드는 것만큼 값어치 있다.</strong> 57mm라는 숫자가 있으니 이제 "계단 되나요?"에 정확히 답할 수 있다 — 문턱은 되고 계단은 안 된다. 그리고 왜 안 되는지도 안다. 눈이 없어서다.</p>
+<p><strong>둘. 판정기를 먼저 의심하라.</strong> 이번에 판정기가 세 번 거짓말했고, 그중 하나(관성 완주)는 <strong>결과가 소수점 다섯 자리까지 같다</strong>는 이상함이 없었다면 못 잡았을 것이다. 결과가 너무 깔끔하면 물리가 아니라 계측을 봐야 한다.</p>
+<p><strong>셋. 서로 다른 자로 잰 값이 같은 곳을 가리키면 믿을 만하다.</strong> 평지 스윙 높이 42~49mm와 계단 스윕 46~57mm는 완전히 다른 실험이다. 둘이 같은 자리를 가리켰기 때문에 57mm를 헤드라인으로 쓸 수 있었다.</p>
+<p>다음 편이 있다면 노이즈 바닥 측정과 다중 시드 프로토콜에서 시작할 것이다. 그게 서야 비로소 "개선됐다"를 말할 수 있다.</p>
+<hr>
+<h3>이번 편의 산출물</h3>
+<ul><li>측정 스크립트: <code>Scripts/locomanip/stairs/{build_g1_stairs_scene,run_g1_stairs_headless,sweep_g1_stairs,tune_g1_stairs_control,render_contact_sheets,render_stairs_video}.py</code>, <code>Scripts/walk/measure_swing_clearance.py</code> (전부 신규, 기존 파일 미수정)</li><li>증거: <code>docs/evidence_g1/stairs/</code> — 원자료 JSON + 로그, 컨택트시트 5장, <code>_INVALID_</code>/<code>_SUPERSEDED_</code> 보존본, 평탄부 경계 재검증</li><li>MJX 사본 MJCF: <code>g1_12dof_mjx.xml</code>, <code>scene_mjx.xml</code> (원본 md5 불변)</li><li>키모도: <code>docs/evidence_g1/stairs/kimodo/</code> — 모션 5종 + 착지 계측 스크립트 + PROVENANCE</li></ul>
+<hr>
+<p>← <a href="#ch-22">22편. 카메라로 색을 보고 목적지를 고르게 만들기</a></p>
 <blockquote><p>이 시리즈의 다른 글: <a href="#top">목차</a></p></blockquote>
 </section>
 </article>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 448" width="860" height="448" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR','Malgun Gothic',sans-serif">
+<rect width="860" height="448" fill="#ffffff"/>
+<text x="20" y="28" font-size="16" fill="#111827" text-anchor="start" font-weight="600">키모도 계단 모션 — 하나의 단높이로 지을 수 있는 계단이 없다</text>
+<text x="20" y="50" font-size="12" fill="#6b7280" text-anchor="start" font-weight="normal">가장 균일한 시드(B_s123)에서 단높이 109mm 계단을 지어 재생했을 때, 발과 디딤판의 수직 간격</text>
+<line x1="70" y1="352.0" x2="820" y2="352.0" stroke="#e5e7eb"/>
+<text x="60" y="356.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">-100</text>
+<line x1="70" y1="308.0" x2="820" y2="308.0" stroke="#9ca3af"/>
+<text x="60" y="312.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">0</text>
+<line x1="70" y1="264.0" x2="820" y2="264.0" stroke="#e5e7eb"/>
+<text x="60" y="268.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">100</text>
+<line x1="70" y1="220.0" x2="820" y2="220.0" stroke="#e5e7eb"/>
+<text x="60" y="224.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">200</text>
+<line x1="70" y1="176.0" x2="820" y2="176.0" stroke="#e5e7eb"/>
+<text x="60" y="180.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">300</text>
+<line x1="70" y1="132.0" x2="820" y2="132.0" stroke="#e5e7eb"/>
+<text x="60" y="136.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">400</text>
+<line x1="70" y1="88.0" x2="820" y2="88.0" stroke="#e5e7eb"/>
+<text x="60" y="92.0" font-size="11" fill="#9ca3af" text-anchor="end" font-weight="normal">500</text>
+<text x="20" y="76" font-size="12" fill="#6b7280" text-anchor="start" font-weight="normal">간격 (mm)</text>
+<rect x="70" y="299.2" width="750" height="17.6" fill="#22c55e" opacity="0.12"/>
+<text x="78" y="293.2" font-size="11" fill="#15803d" text-anchor="start" font-weight="normal">이 안에 모여 있었다면 루트 z 상수 보정으로 흡수 가능</text>
+<polyline points="95.0,359.8 145.0,350.8 195.0,304.0 245.0,297.3 295.0,302.1 345.0,246.8 395.0,249.9 445.0,194.8 495.0,206.7 545.0,172.6 595.0,133.5 645.0,147.4 695.0,125.0 745.0,153.5 795.0,101.3" fill="none" stroke="#f59e0b" stroke-width="2"/>
+<circle cx="95.0" cy="359.8" r="4.5" fill="#dc2626"/>
+<text x="95.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">0</text>
+<circle cx="145.0" cy="350.8" r="4.5" fill="#dc2626"/>
+<text x="145.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">1</text>
+<circle cx="195.0" cy="304.0" r="4.5" fill="#16a34a"/>
+<text x="195.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">2</text>
+<circle cx="245.0" cy="297.3" r="4.5" fill="#16a34a"/>
+<text x="245.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">3</text>
+<circle cx="295.0" cy="302.1" r="4.5" fill="#16a34a"/>
+<text x="295.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">4</text>
+<circle cx="345.0" cy="246.8" r="4.5" fill="#dc2626"/>
+<text x="345.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">5</text>
+<circle cx="395.0" cy="249.9" r="4.5" fill="#dc2626"/>
+<text x="395.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">6</text>
+<circle cx="445.0" cy="194.8" r="4.5" fill="#dc2626"/>
+<text x="445.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">7</text>
+<circle cx="495.0" cy="206.7" r="4.5" fill="#dc2626"/>
+<text x="495.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">8</text>
+<circle cx="545.0" cy="172.6" r="4.5" fill="#dc2626"/>
+<text x="545.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">9</text>
+<circle cx="595.0" cy="133.5" r="4.5" fill="#dc2626"/>
+<text x="595.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">10</text>
+<circle cx="645.0" cy="147.4" r="4.5" fill="#dc2626"/>
+<text x="645.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">11</text>
+<circle cx="695.0" cy="125.0" r="4.5" fill="#dc2626"/>
+<text x="695.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">12</text>
+<circle cx="745.0" cy="153.5" r="4.5" fill="#dc2626"/>
+<text x="745.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">13</text>
+<circle cx="795.0" cy="101.3" r="4.5" fill="#dc2626"/>
+<text x="795.0" y="392" font-size="10" fill="#9ca3af" text-anchor="middle" font-weight="normal">14</text>
+<text x="445.0" y="412" font-size="12" fill="#6b7280" text-anchor="middle" font-weight="normal">착지 순번 (한 발이 디딤판에 닿을 때마다)</text>
+<text x="70" y="432" font-size="12" fill="#6b7280" text-anchor="start" font-weight="normal">처음 3걸음은 +9~24mm 로 맞다가, 다음 3걸음에서 +139~257mm 로 벌어지고 끝에는 +470mm. 표준편차 90mm ≈ 평균 96mm — 상수 보정이 불가능하다.</text>
+</svg>

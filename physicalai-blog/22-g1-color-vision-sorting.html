@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="container">
-<nav class="nav"><a href="21-go1-unity-port-swarm.html">← 21편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<nav class="nav"><a href="21-go1-unity-port-swarm.html">← 21편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="23-g1-stairs-limit-and-retraining.html">23편 →</a></nav>
 <article>
 <h1>22편. 카메라로 색을 보고 목적지를 고르게 만들기 — 그리고 그 과정에서 자를 두 번 의심한 이야기</h1>
 <blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 색 인식 분류 (2026-08-05 ~ 08-08) 한 줄 요약: 큐브 6개(빨강 3·파랑 3)를 매번 무작위로 섞어 놓고, 전용 카메라가 렌더한 픽셀만으로 색을 읽어 어느 통에 넣을지 런타임에 정하게 만들었다. 그 과정에서 "정확도 6/6"이 통째로 무의미했던 사고를 겪었고, 그걸 잡으려다 이미 공개한 데모에 −26.2mm짜리 물리 결함이 숨어 있던 걸 찾았고, 그 결함을 재는 자(SAT·GJK 둘 다)까지 의심해야 했다.</p></blockquote>
@@ -100,9 +100,12 @@
 <p>남은 두 벽은 12편에서 적은 것과 같다 — <strong>정면에서 물리로 집는 것</strong>과 <strong>인식·판단의 다음 단계</strong>. 이번 편은 그중 인식 쪽으로 한 걸음 나간 것이고, "판단"은 여전히 규칙 매핑 하나뿐이다.</p>
 <p>12편의 원래 수치는 그 시점 기준으로 남겨 두었고, 이번 배치 변경 경위는 위 §4~§6에 적었다.</p>
 <hr>
+<p>여기까지 G1이 한 일은 전부 <strong>평지 위</strong>에서다. 다음 편은 그 평지를 벗어나면 어떻게 되는지를 잰 기록이다 — 계단 앞에 세워 놓고 <strong>오를 수 있는 단높이의 상한</strong>을 찾았다. 이번 편처럼 "됐다"로 끝나지 않는다. 실제 건물 계단은 못 오른다는 결론이 나왔고, 그 대신 <strong>왜 못 오르는지</strong>를 확실히 알아냈다.</p>
+<p>→ <a href="23-g1-stairs-limit-and-retraining.html">23편. 계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽을 재고, 넘어보려 한 기록</a></p>
+<hr>
 <blockquote><p>이 시리즈의 다른 글: <a href="index.html">목차</a></p></blockquote>
 </article>
-<nav class="nav"><a href="21-go1-unity-port-swarm.html">← 21편</a> <span>·</span> <a href="index.html">목차</a></nav>
+<nav class="nav"><a href="21-go1-unity-port-swarm.html">← 21편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="23-g1-stairs-limit-and-retraining.html">23편 →</a></nav>
 <footer>Unity로 Physical AI 시뮬레이터를 만들며 — 개발 회고 시리즈</footer>
 </div>
 </body>
