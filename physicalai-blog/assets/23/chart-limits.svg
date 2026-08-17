@@ -16,10 +16,10 @@
 <text x="163" y="83.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">Go1 4족 (기준선)</text>
 <text x="288.4" y="76.0" font-size="13" fill="#94a3b8" text-anchor="start" font-weight="700">40mm</text>
 <text x="288.4" y="92.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">체고 278mm 의 14.4%</text>
-<rect x="175" y="112" width="147.3" height="40" fill="#2563eb" rx="3"/>
+<rect x="175" y="112" width="155.0" height="40" fill="#2563eb" rx="3"/>
 <text x="163" y="137.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">G1 무개조 (헤드라인)</text>
-<text x="332.345" y="130.0" font-size="13" fill="#2563eb" text-anchor="start" font-weight="700">57mm</text>
-<text x="332.345" y="146.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">체고 793mm 의 7.2%</text>
+<text x="340.09" y="130.0" font-size="13" fill="#2563eb" text-anchor="start" font-weight="700">60mm</text>
+<text x="340.09" y="146.0" font-size="11" fill="#6b7280" text-anchor="start" font-weight="normal">체고 793mm 의 7.6%</text>
 <rect x="175" y="166" width="165.4" height="40" fill="#0ea5e9" rx="3"/>
 <text x="163" y="191.0" font-size="13" fill="#111827" text-anchor="end" font-weight="600">G1 + 스윙 kp x1.3</text>
 <text x="350.44" y="184.0" font-size="13" fill="#0ea5e9" text-anchor="start" font-weight="700">64mm</text>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>23편. 계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽을 재고, 넘어보려 한 기록</title>
+<title>23편. 계단 앞에서 멈춘 휴머노이드 — 60mm라는 벽을 재고, 넘어보려 한 기록</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -13,11 +13,19 @@
 <div class="container">
 <nav class="nav"><a href="22-g1-color-vision-sorting.html">← 22편</a> <span>·</span> <a href="index.html">목차</a></nav>
 <article>
-<h1>23편. 계단 앞에서 멈춘 휴머노이드 — 57mm라는 벽을 재고, 넘어보려 한 기록</h1>
-<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 계단 한계 실측 → 제어 튜닝 → MJX 재학습 → 모션 생성 우회 (2026-08-11 ~ 08-12) 한 줄 요약: G1이 오를 수 있는 단높이는 <strong>57mm</strong>다. 실제 건물 계단(150~180mm)의 3분의 1이다. 제어만 만져서 75mm까지 밀어봤고, GPU에 물리 24,576개를 띄워 정책을 새로 학습시켜 봤고, 생성 모델로 계단 모션을 만들어 봤다. <strong>셋 다 계단을 못 올랐다.</strong> 대신 왜 못 오르는지는 확실히 알아냈다.</p></blockquote>
+<h1>23편. 계단 앞에서 멈춘 휴머노이드 — 60mm라는 벽을 재고, 넘어보려 한 기록</h1>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Unitree G1 계단 한계 실측 → 제어 튜닝 → MJX 재학습 → 모션 생성 우회 (2026-08-11 ~ 08-12) 한 줄 요약: G1이 오를 수 있는 단높이는 <strong>60mm</strong>다. 실제 건물 계단(150~180mm)의 3분의 1이다. 제어만 만져서 75mm까지 밀어봤고, GPU에 물리 24,576개를 띄워 정책을 새로 학습시켜 봤고, 생성 모델로 계단 모션을 만들어 봤다. <strong>셋 다 계단을 못 올랐다.</strong> 대신 왜 못 오르는지는 확실히 알아냈다.</p></blockquote>
+<hr>
+<h2>🔴 정정 (2026-08-15) — 헤드라인 숫자가 틀렸다. 57mm가 아니라 <strong>60mm</strong>다</h2>
+<p>이 글을 올린 뒤에 스스로 잡은 오류다. 스윕 결과를 <strong>높이로만 합쳐서</strong> 봤고, 그래서 <strong>명령속도(vx)가 교락</strong>됐다. vx로 갈라 보면 결론이 바뀐다.</p>
+<table><thead><tr><th>vx (m/s)</th><th>클린 성공 한계</th><th>감쇠 양상</th></tr></thead><tbody><tr><td>0.5</td><td>46mm</td><td>46(3/3) → 48(0/3) <strong>절벽</strong></td></tr><tr><td>0.8</td><td>57mm</td><td>57(3/3) → 58(1/3) → 59(0/3)</td></tr><tr><td><strong>1.0</strong></td><td><strong>60mm</strong></td><td>60(3/3) → 62(1/3) → 64(0/3) <strong>점진적</strong></td></tr></tbody></table>
+<ul><li><strong>"최선조건 vx=0.8"은 틀렸다.</strong> vx=1.0이 전 구간 단조 우월하다. 아래 3장의 <em>"0.8 부근에서 포화한다"</em>도 성립하지 않는다.</li><li><strong>인용값은 60mm, 체고의 7.6%</strong>다(7.2%가 아니다).</li><li><strong>vx=1.0을 넘겨서 재본 적이 없다.</strong> 스윕이 거기서 멈춘 것뿐이라, 60mm가 천장이라는 근거는 이 글에 없다.</li><li>60mm는 발 기하로 재확인했다 — 3/3 전부 발이 <code>단 윗면 + 발 반경</code>에 접지해 있었다. <strong>관성으로 넘어간 게 아니라 진짜 등반이다.</strong></li><li>62·64mm를 안 쓰는 이유는 성공률(3/3 → 2/3 → 1/3)과 챌판 강타 증가(72~75 → 74~132 → 126~146)이지, "발이 공중이라서"가 아니다. 60mm는 <strong>보수적 선택</strong>이다.</li></ul>
+<p><strong>결론 문장은 살아남는다.</strong> 60mm도 여전히 낮은 턱이고, 실제 계단 150~180mm의 3분의 1이다.</p>
+<p>어쩌다 틀렸는지도 같이 남긴다. 이 정정 라운드에서 셋이 <strong>같은 모양의 실수를 7건</strong> 했는데, 전부 <em>전체를 안 열어보고 단정한 것</em>이었다 — 표의 한 열만 봄 / 요약만 읽음 / 정의를 이름에서 추정 / <code>return</code> 줄만 보고 가드를 안 읽음 / 높이로만 합쳐 vx를 교락 / <strong>두 발 중 한 발만 보고 "발이 공중"이라 단정</strong>. 반증은 <strong>전부 같은 파일 안에</strong> 있었다.</p>
+<p>아래 본문은 정정 전 원문 그대로 두고, 틀린 대목마다 표시만 달아 둔다. 고쳐서 지우면 무엇을 어떻게 틀렸는지가 안 남기 때문이다.</p>
 <hr>
 <p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-57mm-success.mp4"></video><figcaption>G1 / 57mm 단 / vx=0.8 m/s — 훈련 범위 안에서 가능한 최선. 왼쪽은 전신, 오른쪽은 발목 근접뷰다. 단높이가 수십 mm라 근접뷰 없이는 계단이 화면에 보이지도 않는다</figcaption></figure></p>
-<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-60mm-fail.mp4"></video><figcaption>같은 조건에서 단을 3mm 올린 60mm. 앞으로 고꾸라진다. 57과 60 사이에 벽이 있다</figcaption></figure></p>
+<p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-60mm-fail.mp4"></video><figcaption>같은 조건(vx=0.8)에서 단을 3mm 올린 60mm. 앞으로 고꾸라진다. <strong>단 이 "벽"은 vx=0.8에서만 벽이다</strong> — vx=1.0으로 올리면 같은 60mm를 3/3 넘는다(위 정정 참조)</figcaption></figure></p>
 <hr>
 <h2>0. 이 글을 읽는 법 — 이번 편은 실패담이다</h2>
 <p>앞선 22편까지는 대체로 "됐다"로 끝났다. 이번 편은 아니다. <strong>목표를 못 이뤘다.</strong></p>
@@ -48,34 +56,36 @@
 <p>"노이즈겠지"로 넘기지 않고 접촉 하나하나를 열었다. 전부 x=1.8003~1.8005m, 깊이 0.6~1.2mm, 법선 z가 0.42~0.48이었다. <strong>진입 패드와 첫 단이 같은 높이에서 맞닿는 이음매</strong>에서 나온 접촉 법선 아티팩트였다. 높이가 0일 때는 단 geom 자체를 안 만들도록 바꿔서 없앴다.</p>
 <blockquote><p>이 세 개를 다 고치기 전의 산출물은 지우지 않고 <code>_INVALID_</code> 접두어를 붙여 남겨 뒀다. 어떤 버그가 어떤 숫자를 만들었는지가 그 자체로 기록이다.</p></blockquote>
 <hr>
-<h2>3. 57mm</h2>
+<h2>3. 60mm</h2>
 <p>판정기를 고치고 다시 쟀다.</p>
-<table><thead><tr><th>vx (m/s)</th><th>마지막 클린 성공</th><th>첫 실패</th></tr></thead><tbody><tr><td>0.3</td><td>46mm (2/2)</td><td>50mm 완전실패</td></tr><tr><td>0.5</td><td>46mm (3/3)</td><td>48mm 완전실패</td></tr><tr><td><strong>0.8</strong></td><td><strong>57mm (3/3)</strong></td><td>58mm에서 1/3만 성공, 59mm+ 완전실패</td></tr><tr><td>1.0 (훈련범위 상단)</td><td>56mm (3/3)</td><td>58~62mm 회색지대, 62mm 완전실패</td></tr></tbody></table>
-<p><strong>헤드라인: 훈련범위 안 최선조건(vx=0.8)에서 57mm.</strong></p>
-<p>0.8과 1.0의 1mm 차이는 시드 3개 해상도에서 의미가 없다. "0.8이 1.0보다 낫다"가 아니라 <strong>"0.8 부근에서 포화한다"</strong>가 정확한 서술이다.</p>
+<table><thead><tr><th>vx (m/s)</th><th>마지막 클린 성공</th><th>첫 실패</th></tr></thead><tbody><tr><td>0.3</td><td>46mm (2/2)</td><td>50mm 완전실패</td></tr><tr><td>0.5</td><td>46mm (3/3)</td><td>48mm 완전실패</td></tr><tr><td><strong>0.8</strong></td><td><strong>57mm (3/3)</strong></td><td>58mm에서 1/3만 성공, 59mm+ 완전실패</td></tr><tr><td>1.0 (훈련범위 상단)</td><td>~~56mm (3/3)~~ → <strong>60mm (3/3)</strong></td><td>~~58~62mm 회색지대, 62mm 완전실패~~ → 62mm 1/3, 64mm 0/3</td></tr></tbody></table>
+<blockquote><p>🔴 <strong>이 표의 마지막 줄과 아래 두 문단이 틀린 대목이다.</strong> vx=1.0 행은 다른 스윕 파일과 섞여 있었고, 갈라 보면 56mm가 아니라 <strong>60mm(3/3)</strong>다. 헤드라인은 <strong>vx=1.0에서 60mm</strong>이며, vx=1.0을 넘겨서는 재본 적이 없다.</p></blockquote>
+<p>~~<strong>헤드라인: 훈련범위 안 최선조건(vx=0.8)에서 57mm.</strong>~~</p>
+<p>~~0.8과 1.0의 1mm 차이는 시드 3개 해상도에서 의미가 없다. "0.8이 1.0보다 낫다"가 아니라 <strong>"0.8 부근에서 포화한다"</strong>가 정확한 서술이다.~~ → <strong>틀렸다. vx=1.0이 0.8보다 전 구간 우월하고, 포화 지점은 이 스윕으로 확인되지 않았다.</strong></p>
 <p><figure><img src="assets/23/01-57mm-crossing.jpg" alt="57mm 통과 순간. 발이 단 위(흰 영역)에 실제로 올라서 있다" loading="lazy"><figcaption>57mm 통과 순간. 발이 단 위(흰 영역)에 실제로 올라서 있다</figcaption></figure></p>
 <p><figure><img src="assets/23/02-60mm-collapse.jpg" alt="3mm 높은 60mm. 챌판에 걸려 앞으로 완전히 고꾸라졌다" loading="lazy"><figcaption>3mm 높은 60mm. 챌판에 걸려 앞으로 완전히 고꾸라졌다</figcaption></figure></p>
 <p>숫자만으로 끝내지 않는다는 원칙에 따라, 헤드리스 렌더러로 프레임을 뽑아 컨택트시트도 만들었다. 프레임마다 t·x·골반높이·직립도(up_z)·지형상대높이가 같이 찍혀 있어서, 눈으로 본 것과 판정기가 본 것을 한 화면에서 맞춰 볼 수 있다.</p>
 <p><figure><img src="assets/23/04-contactsheet-46mm-success.png" alt="46mm 성공(vx=0.5). 21장 전체에서 발이 단 위에 또렷이 올라서고 up_z가 0.996~1.0으로 유지된다" loading="lazy"><figcaption>46mm 성공(vx=0.5). 21장 전체에서 발이 단 위에 또렷이 올라서고 up_z가 0.996~1.0으로 유지된다</figcaption></figure></p>
 <p><figure><img src="assets/23/05-contactsheet-48mm-fail.png" alt="48mm 실패. #2~8에서 up_z가 0.999→0.705로 흔들리기 시작하고, #9부터 앞으로 고꾸라져 #12~21은 바닥에 옆으로 누워 있다. 숫자로 본 "완전 전도"가 눈으로도 완전 전도다" loading="lazy"><figcaption>48mm 실패. #2~8에서 up_z가 0.999→0.705로 흔들리기 시작하고, #9부터 앞으로 고꾸라져 #12~21은 바닥에 옆으로 누워 있다. 숫자로 본 "완전 전도"가 눈으로도 완전 전도다</figcaption></figure></p>
-<p>그런데 이 57mm가 어느 정도인지는, 넘어야 할 대상 옆에 놓아야 보인다.</p>
+<p>그런데 이 60mm가 어느 정도인지는, 넘어야 할 대상 옆에 놓아야 보인다.</p>
 <p><figure><img src="assets/23/chart-limits.svg" alt="" loading="lazy"></figure></p>
-<p><strong>실제 건물 계단은 단높이 150~180mm다.</strong> 최선조건의 57mm는 그 3분의 1이다. 연석이나 문턱까지가 한계라는 뜻이다.</p>
-<p>한 가지 더 눈에 걸린다. Go1(4족)의 같은 측정값은 40mm였다. 절대 높이로는 G1이 낫다. 그런데 <strong>체고 대비로는 Go1 14.4%, G1 7.2%로 절반</strong>이다. 다리가 2.9배 긴데 성적은 절반이다.</p>
+<p><strong>실제 건물 계단은 단높이 150~180mm다.</strong> 60mm는 그 3분의 1이다. 연석이나 문턱까지가 한계라는 뜻이다.</p>
+<p>한 가지 더 눈에 걸린다. Go1(4족)의 같은 측정값은 40mm였다. 절대 높이로는 G1이 낫다. 그런데 <strong>체고 대비로는 Go1 14.4%, G1 7.6%로 절반</strong>이다. 다리가 2.9배 긴데 성적은 절반이다.</p>
 <p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-150mm-real.mp4"></video><figcaption>G1 / 150mm — 실제 건물 계단의 가장 낮은 축. 오르는 시늉조차 못 한다</figcaption></figure></p>
 <hr>
-<h2>4. 왜 57mm인가 — 정책은 지형을 보지 못한다</h2>
+<h2>4. 왜 60mm인가 — 정책은 지형을 보지 못한다</h2>
 <p>다리 길이로 설명이 안 되니 다른 데를 봐야 했다. 정책의 관측 벡터를 열었다.</p>
 <pre><code>47차원 = 각속도 3 + 중력방향 3 + 명령 3 + 관절각 12 + 관절속도 12 + 이전행동 12 + sin/cos 위상 2</code></pre>
 <p><strong>지형 정보가 한 차원도 없다.</strong> 카메라도 없고, 높이맵도 없고, 앞에 뭐가 있는지 알려주는 채널이 아예 없다.</p>
 <p>게다가 마지막 두 차원 <code>sin/cos 위상</code>은 <strong>시계</strong>다. 발을 언제 들지가 접촉이 아니라 시간으로 정해져 있다. 그래서 로봇은 발이 뭔가에 닿을 때까지 기다릴 수가 없다. 정해진 박자에 다리를 앞으로 내밀 뿐이다.</p>
 <p>이 관점에서 보면 계단은 "오르는 것"이 아니다. <strong>평소대로 걷다가 뭔가에 부딪히는 것</strong>이다. 그러면 한계는 발이 자연스럽게 올라가는 높이여야 한다.</p>
 <p>그래서 평지에서 그걸 따로 쟀다 — <strong>스윙 발 클리어런스 42~49mm.</strong></p>
-<p>계단 스윕에서 나온 46~57mm와 사실상 같은 자리다. 계단을 한 번도 안 놓고 잰 값이 계단 실험의 답을 맞혔다. 두 독립 측정이 일치했으니, 57mm는 우연히 나온 숫자가 아니라 <strong>구조에서 나온 숫자</strong>다.</p>
+<p>계단 스윕에서 나온 46~60mm와 사실상 같은 자리다. 계단을 한 번도 안 놓고 잰 값이 계단 실험의 답을 맞혔다. 두 독립 측정이 일치했으니, 60mm는 우연히 나온 숫자가 아니라 <strong>구조에서 나온 숫자</strong>다.</p>
 <hr>
 <h2>5. 재학습 없이 얼마나 미나 — 64mm, 그리고 75mm</h2>
 <p>그럼 학습을 건드리지 않고 제어만 만지면 어디까지 가나. 두 개를 돌렸다.</p>
-<table><thead><tr><th>조정</th><th>새 한계</th><th>등급</th><th>대가</th></tr></thead><tbody><tr><td>(기준) 무개조</td><td>57mm</td><td>클린</td><td>—</td></tr><tr><td>스윙 관절 kp ×1.3 (hip_pitch·knee만, 발목 미터치)</td><td><strong>64mm</strong> (+12%)</td><td><strong>클린</strong></td><td>없음. 속도도 소폭 증가</td></tr><tr><td>action_scale 0.25 → 0.28</td><td><strong>75mm</strong> (+32%)</td><td>휘청이며 통과</td><td>실제 속도 −19~20%</td></tr><tr><td>둘 조합</td><td>80mm</td><td>휘청임</td><td>측면 드리프트 3배</td></tr></tbody></table>
+<blockquote><p>이 절의 튜닝 실험은 전부 <strong>vx=0.8</strong> 기준이라, 기준선도 그 조건의 57mm다. 정정된 헤드라인(vx=1.0의 60mm)과는 다른 축이니 개선폭(+12%, +32%)을 60mm에 대고 다시 계산하지 말 것 — vx=1.0에서 같은 튜닝을 걸면 어떻게 되는지는 <strong>재보지 않았다</strong>.</p></blockquote>
+<table><thead><tr><th>조정</th><th>새 한계</th><th>등급</th><th>대가</th></tr></thead><tbody><tr><td>(기준) 무개조 (vx=0.8)</td><td>57mm</td><td>클린</td><td>—</td></tr><tr><td>스윙 관절 kp ×1.3 (hip_pitch·knee만, 발목 미터치)</td><td><strong>64mm</strong> (+12%)</td><td><strong>클린</strong></td><td>없음. 속도도 소폭 증가</td></tr><tr><td>action_scale 0.25 → 0.28</td><td><strong>75mm</strong> (+32%)</td><td>휘청이며 통과</td><td>실제 속도 −19~20%</td></tr><tr><td>둘 조합</td><td>80mm</td><td>휘청임</td><td>측면 드리프트 3배</td></tr></tbody></table>
 <p><figure><video controls playsinline preload="metadata" src="assets/23/stairs-64mm-tuned.mp4"></video><figcaption>스윙 kp를 1.3배 올린 것만으로 64mm를 깨끗이 넘는다. 학습은 건드리지 않았다</figcaption></figure></p>
 <p><figure><img src="assets/23/06-contactsheet-tuned-64mm.png" alt="kp ×1.3, 64mm 통과 컨택트시트. 골반높이 0.80~0.85m가 챌판 통과 구간 내내 유지된다" loading="lazy"><figcaption>kp ×1.3, 64mm 통과 컨택트시트. 골반높이 0.80~0.85m가 챌판 통과 구간 내내 유지된다</figcaption></figure></p>
 <p>여기서 조심해야 할 게 두 가지 있다.</p>
@@ -90,7 +100,7 @@
 <p>문제는 그 다음이었다. 판정 종료 시점의 x와 평탄부 끝이 거의 같은 자리다. 그렇다면 <strong>헤드라인이 걸린 경계 높이에서, 진짜 계단 실패가 평탄부 낙상으로 오염됐을 수도 있다.</strong></p>
 <p>재검증했다. 씬 생성기가 평탄부 길이를 이미 인자로 받고 있어서, 경계 높이만 골라 1.5m와 4.0m 두 조건으로 각 3시드씩 다시 돌려 트라이얼 단위로 비교했다.</p>
 <p><strong>13개 조건 전부 결과가 소수점까지 동일했다.</strong> 평탄부 끝에서 떨어진 사례(<code>pelvis_z &lt; 0</code>)는 0건. 유일하게 평탄부 근처에서 넘어진 1건도 평탄부를 4m로 늘렸을 때 <strong>똑같은 x, 똑같은 골반높이에서 똑같이</strong> 넘어졌다. 씬 경계 아티팩트는 실재하지만 <strong>판정 구간 밖의 일</strong>이었고, 헤드라인 숫자는 바뀌지 않았다.</p>
-<blockquote><p>이 글의 영상들도 평탄부를 4m로 늘려 다시 렌더한 것이다. 1.5m 그대로 찍으면 성공 케이스가 판정 이후에 화면 밖으로 떨어져서, 계단 실패처럼 보이기 때문이다. 판정 결과는 위 재검증대로 두 조건이 동일하다(57mm 3/3 성공, 60mm 3/3 실패).</p></blockquote>
+<blockquote><p>이 글의 영상들도 평탄부를 4m로 늘려 다시 렌더한 것이다. 1.5m 그대로 찍으면 성공 케이스가 판정 이후에 화면 밖으로 떨어져서, 계단 실패처럼 보이기 때문이다. 판정 결과는 위 재검증대로 두 조건이 동일하다(vx=0.8에서 57mm 3/3 성공, 60mm 3/3 실패).</p></blockquote>
 <hr>
 <h2>6. 그럼 재학습하면? — GPU에 물리 24,576개를 띄우기까지</h2>
 <p>제어 튜닝의 천장이 75mm로 보였다. 실제 계단까지는 2배가 남았다. 이 격차는 잔재주로 메울 크기가 아니다. <strong>정책을 다시 학습시키는 것 말고는 길이 없었다.</strong></p>
@@ -124,7 +134,7 @@ reward = jp.exp(-jp.sum(jp.square(foot_z - rz)) / 0.01)</code></pre>
 <h2>8. 프레임워크를 통째로 바꿔도 같은 자리였다</h2>
 <p>평지 기준선을 200M step 학습시켜 정상 동작을 확인했다(경로적분 0.4624 m/s, 60초 무낙상 — 기존 12DOF 정책의 97%). 그리고 이 <strong>새 정책</strong>으로 계단 한계를 다시 쟀다.</p>
 <p>새 정책은 옛것과 거의 모든 게 다르다. 프레임워크(IsaacGym→MJX), 자유도(12→29), 관측 차원(47→103), 학습 코드까지.</p>
-<p><strong>그런데 계단 한계가 40~60mm였다.</strong> 옛 12DOF 정책의 57mm와 같은 자리다.</p>
+<p><strong>그런데 계단 한계가 40~60mm였다.</strong> 옛 12DOF 정책의 60mm와 같은 자리다.</p>
 <p>이건 실망스러운 결과이면서 동시에 4장의 가설에 대한 확증이다. <strong>한계는 정책의 구조나 자유도에서 오는 게 아니라, 지형을 못 보는 것에서 온다.</strong> 눈이 없는 한 무엇을 바꿔도 같은 벽에 선다.</p>
 <p>이후 계단 커리큘럼을 1~2단계 돌렸으나 60mm를 넘기지 못했다. <strong>여기서 시간이 끝났다.</strong></p>
 <hr>
@@ -136,7 +146,7 @@ reward = jp.exp(-jp.sum(jp.square(foot_z - rz)) / 0.01)</code></pre>
 <p><figure><img src="assets/23/chart-kimodo-landing.svg" alt="" loading="lazy"></figure></p>
 <p>중앙값은 109mm로 그럴듯했다. 그런데 <strong>가장 균일한 시드·구간</strong>을 골라 그 높이로 계단을 지어 재생했더니, 처음 3걸음은 +9~24mm로 맞다가 다음 3걸음에서 +139~257mm로 벌어지고 클립 끝에는 +470mm까지 발산했다.</p>
 <p><strong>표준편차 90mm에 평균이 96mm다.</strong> 흔들림이 값 자체만큼 크다. 상수 오프셋으로 흡수할 수 있는 종류의 오차가 아니다.</p>
-<p>원인은 <strong>리타깃 스케일</strong>로 보인다. 사람의 절대 이동량을 G1의 짧은 다리(엉덩이→발목 0.656m)에 맞춰 줄이지 않은 것이다. 109mm는 다리 길이의 17%인데, 사람 기준(180mm / 0.85m ≈ 21%)과 비교하면 절대량이 과하다. 스윙 발 높이를 <strong>정책과 같은 자로</strong>(지지발 접지면 기준) 다시 재니 중앙값 106mm — 정책의 42~49mm의 2.2배였다. 단높이 비(109 vs 57 ≈ 1.9배)와 일관된다.</p>
+<p>원인은 <strong>리타깃 스케일</strong>로 보인다. 사람의 절대 이동량을 G1의 짧은 다리(엉덩이→발목 0.656m)에 맞춰 줄이지 않은 것이다. 109mm는 다리 길이의 17%인데, 사람 기준(180mm / 0.85m ≈ 21%)과 비교하면 절대량이 과하다. 스윙 발 높이를 <strong>정책과 같은 자로</strong>(지지발 접지면 기준) 다시 재니 중앙값 106mm — 정책의 42~49mm의 2.2배였다. 단높이 비(109 vs 60 ≈ 1.8배)와 일관된다.</p>
 <blockquote><p>여기서 나 자신을 한 번 정정해야 했다. 처음에 "키모도가 실제 계단보다 높이 오른다(208mm)"고 썼는데, 208mm는 <strong>보폭당</strong> 값이었다. 계단 단높이에 해당하는 건 <strong>착지당</strong> 값이고 그건 109mm로, 실제 계단보다 오히려 낮다.</p></blockquote>
 <p><strong>판정: 계단 시공 기준으로는 탈락.</strong> 다만 모방학습 참조로는 아직 유효할 수 있다 — 정확한 궤적 추종이 아니라 동작 스타일 분포를 배우는 용도라면, 리타깃 스케일 보정을 선행한 뒤 쓸 수 있다.</p>
 <hr>
@@ -161,9 +171,10 @@ pip install ... ; echo EXIT=$?      # $? 가 명령 작성 시점에 전개돼 E
 <hr>
 <h2>12. 남는 것</h2>
 <p>목표를 못 이룬 작업에서 가져갈 게 셋 있다.</p>
-<p><strong>하나. 한계를 재는 건 능력을 만드는 것만큼 값어치 있다.</strong> 57mm라는 숫자가 있으니 이제 "계단 되나요?"에 정확히 답할 수 있다 — 문턱은 되고 계단은 안 된다. 그리고 왜 안 되는지도 안다. 눈이 없어서다.</p>
+<p><strong>하나. 한계를 재는 건 능력을 만드는 것만큼 값어치 있다.</strong> 60mm라는 숫자가 있으니 이제 "계단 되나요?"에 정확히 답할 수 있다 — 문턱은 되고 계단은 안 된다. 그리고 왜 안 되는지도 안다. 눈이 없어서다.</p>
 <p><strong>둘. 판정기를 먼저 의심하라.</strong> 이번에 판정기가 세 번 거짓말했고, 그중 하나(관성 완주)는 <strong>결과가 소수점 다섯 자리까지 같다</strong>는 이상함이 없었다면 못 잡았을 것이다. 결과가 너무 깔끔하면 물리가 아니라 계측을 봐야 한다.</p>
-<p><strong>셋. 서로 다른 자로 잰 값이 같은 곳을 가리키면 믿을 만하다.</strong> 평지 스윙 높이 42~49mm와 계단 스윕 46~57mm는 완전히 다른 실험이다. 둘이 같은 자리를 가리켰기 때문에 57mm를 헤드라인으로 쓸 수 있었다.</p>
+<p><strong>셋. 서로 다른 자로 잰 값이 같은 곳을 가리키면 믿을 만하다.</strong> 평지 스윙 높이 42~49mm와 계단 스윕 46~60mm는 완전히 다른 실험이다. 둘이 같은 자리를 가리켰기 때문에 이 숫자를 헤드라인으로 쓸 수 있었다.</p>
+<p><strong>넷(정정 뒤 추가). 그렇게 믿을 만해도 조건을 안 갈라 보면 틀린다.</strong> 위의 두 측정은 실제로 일치했지만, 정작 헤드라인 숫자는 <strong>여러 조건의 파일을 높이로만 합치는 순간</strong> 3mm 틀어졌다. 교차검증은 <em>값이 맞는지</em>를 봐주지, <em>내가 무엇을 합쳤는지</em>를 봐주지 않는다.</p>
 <p>다음 편이 있다면 노이즈 바닥 측정과 다중 시드 프로토콜에서 시작할 것이다. 그게 서야 비로소 "개선됐다"를 말할 수 있다.</p>
 <hr>
 <h3>이번 편의 산출물</h3>
