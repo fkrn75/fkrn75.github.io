@@ -18,7 +18,7 @@
 <hr>
 <h2>1. 가장 단순해 보이는 동작, 가장 어려운 물리</h2>
 <p>집고 미는 건 됐다. 그런데 myCobot 280의 그리퍼가 제대로 안 닫혔다. "손가락 두 개를 모은다" — 이보다 단순한 동작이 있을까. 그런데 이게 6주를 잡아먹었다.</p>
-<p>이유는 myCobot 그리퍼가 <strong>4-bar 링키지(four-bar linkage)</strong> 라는 데 있다. 손가락이 단순 슬라이드가 아니라, 네 개의 링크가 닫힌 고리(closed loop)를 이뤄 평행을 유지하며 움직인다.</p>
+<p>이유는 myCobot 그리퍼가 <strong>4-bar 링키지(four-bar linkage)</strong> 라는 데 있다. 손가락이 단순 슬라이드가 아니라 네 개의 링크가 닫힌 고리(closed loop)를 이뤄 평행을 유지하며 움직인다.</p>
 <hr>
 <h2>2. 왜 4-bar가 어려운가</h2>
 <p>로봇 모델(URDF/MJCF)은 본질적으로 <strong>트리(tree) 구조</strong> 를 선호한다. 부모→자식으로 내려가는 가지치기 구조다. 그런데 4-bar는 <strong>닫힌 고리</strong> 다 — 마지막 링크가 다시 첫 링크로 연결된다.</p>
@@ -27,42 +27,42 @@
    └ link1                          ┌ link1 ┐
      └ link2                        │       │   ← 이 고리를 어떻게?
        └ finger                     └ link2 ┘</code></pre>
-<p>이 고리를 표현하려면 <strong>constraint(구속)</strong> 가 필요하다. MuJoCo는 <code>equality</code>(connect/joint), URDF는 <code>mimic</code>이 그 역할인데, 둘 다 까다롭다. 닫힌 고리는 물리 솔버가 "이 두 점은 항상 붙어 있어야 한다"를 매 스텝 강제로 맞춰야 하고, 그 과정에서 발산(NaN)·진동·과도한 힘이 튀어나온다.</p>
+<p>이 고리를 표현하려면 <strong>constraint(구속)</strong> 가 필요하다. MuJoCo는 <code>equality</code>(connect/joint), URDF는 <code>mimic</code>이 그 역할인데, 둘 다 까다롭다. 닫힌 고리는 물리 솔버가 "이 두 점은 항상 붙어 있어야 한다"를 매 스텝 강제로 맞춰야 하고 그 과정에서 발산(NaN)·진동·과도한 힘이 튀어나온다.</p>
 <hr>
 <h2>3. 1차 관문 — 진동(jitter)부터</h2>
-<p>closure를 논하기 전에, 그리퍼가 가만히 있어도 <strong>부르르 떨었다(jitter)</strong>. 원인은 URDF에서 온 가짜 관성이었다.</p>
-<blockquote><p>URDF가 주는 isotropic(등방성) inertia는 실제 메시 모양과 무관한 가짜 값이라, 솔버가 이를 받으면 진동한다. 해법은 <code>compiler inertiafromgeom="true"</code> <strong>+ inertial element 삭제</strong> 였다. 둘 중 하나만 해선 무효 — <code>inertiafromgeom</code>만 켜도 기존 inertial이 남아 있으면 덮어쓰지 못한다. <strong>inertial을 지워야</strong> mesh geom density로 축별 inertia가 자동 계산된다.</p></blockquote>
+<p>closure를 논하기 전에 그리퍼가 가만히 있어도 <strong>부르르 떨었다(jitter)</strong>. 원인은 URDF에서 온 가짜 관성이었다.</p>
+<blockquote><p>URDF가 주는 isotropic(등방성) inertia는 실제 메시 모양과 무관한 가짜 값이라 솔버가 이를 받으면 진동한다. 해법은 <code>compiler inertiafromgeom="true"</code> <strong>+ inertial element 삭제</strong> 였다. 둘 중 하나만 해선 무효 — <code>inertiafromgeom</code>만 켜도 기존 inertial이 남아 있으면 덮어쓰지 못한다. <strong>inertial을 지워야</strong> mesh geom density로 축별 inertia가 자동 계산된다.</p></blockquote>
 <p>(Codex GPT-5.5와 함께 잡은 RC3 패턴이다. 이 "inertial 삭제" 교훈은 진동을 만나는 모든 로봇에 재사용됐다.)</p>
 <hr>
 <h2>4. 표준의 유혹 — Robotiq menagerie 패턴</h2>
-<p>진동을 잡고, "정석"으로 갔다. MuJoCo 공식 menagerie의 Robotiq 2F-85가 4-bar를 어떻게 닫는지 그대로 차용했다.</p>
+<p>진동을 잡고 "정석"으로 갔다. MuJoCo 공식 menagerie의 Robotiq 2F-85가 4-bar를 어떻게 닫는지 그대로 차용했다.</p>
 <pre><code class="language-xml">&lt;!-- equality로 4-bar 고리를 닫는 표준 패턴 --&gt;
 &lt;connect ... /&gt;              &lt;!-- 2건: body+anchor로 두 점을 연결 --&gt;
 &lt;joint polycoef="-1 1 -1 -1 -1" /&gt;  &lt;!-- driver→follower 관절 연동 --&gt;</code></pre>
 <p>함정과 결론:</p>
 <ul><li><strong><code>MjConnect</code>는 site를 지원하지 않는다.</strong> body1/body2/<strong>anchor</strong> 로만 연결해야 한다(site로 쓰면 무시). anchor 좌표는 XML FK로 직접 측정해야 했다 (left1=(0.039,-0.0133,-0.012), 좌우 대칭).</li><li>polycoef는 <code>[-1, +1, -1, -1, -1]</code> 이 정답이었다.</li><li>그런데 결과가 <strong>66.7%(2/3)</strong> 에서 멈췄다. NY·PX는 닫히는데 한 방향(PXY)은 끝내 안 됐다.</li></ul>
-<blockquote><p>진단: 이건 <strong>엔진 한계가 아니라 mycobot <em>모델</em>의 단순화 한계</strong> 였다. 실제 Robotiq에는 <code>spring_link</code>·<code>coupler</code> 같은 보조 링크가 있어 고리가 안정적으로 닫힌다. myCobot의 단순화된 모델엔 그게 없어서, equality만으로는 평행 closure를 완벽히 못 만든다. <strong>66.7%가 이 모델의 천장(ceiling)</strong> 이었다.</p></blockquote>
+<blockquote><p>진단: 이건 <strong>엔진 한계가 아니라 mycobot <em>모델</em>의 단순화 한계</strong> 였다. 실제 Robotiq에는 <code>spring_link</code>·<code>coupler</code> 같은 보조 링크가 있어 고리가 안정적으로 닫힌다. myCobot의 단순화된 모델엔 그게 없어서 equality만으로는 평행 closure를 완벽히 못 만든다. <strong>66.7%가 이 모델의 천장(ceiling)</strong> 이었다.</p></blockquote>
 <hr>
 <h2>5. Plan B — 포기하고 우회하다 (GripperMimicProjector)</h2>
-<p>표준이 천장에 막히자, 발상을 바꿨다. <strong>물리 솔버에게 고리를 맡기지 말고, C#이 매 스텝 직접 관절각을 계산해 넣자.</strong></p>
+<p>표준이 천장에 막히자 발상을 바꿨다. <strong>물리 솔버에게 고리를 맡기지 말고 C#이 매 스텝 직접 관절각을 계산해 넣자.</strong></p>
 <pre><code class="language-csharp">// equality(connect/joint)를 XML에서 제거하고,
 // 매 물리 스텝마다 종속 관절을 직접 투영한다
 qpos[mimicJoint] = polycoef * qpos[driverJoint];
 qvel[mimicJoint] = 0;          // ★ 속도를 0으로 — NaN 발산 차단
 mj_forward(model, data);       // FK 다시 계산</code></pre>
 <p><code>GripperMimicProjector</code>(Codex Rank-4 패턴). 핵심은 <strong><code>qvel=0</code></strong> 이다. 위치만 강제하고 속도를 0으로 죽이지 않으면 솔버가 누적 속도로 발산한다. <code>ExecutionOrder=1000</code>(또는 1100)으로 솔버 이후에 돌게 해야 했다.</p>
-<p>결과: equality 제거 + Projector 재attach로 <strong>Reach 20/20 PASS</strong> 안착. 진동도, 발산도 없이 그리퍼가 동작했다. 다만 "물리적으로 닫는" 게 아니라 "닫힌 것처럼 관절을 세팅"하는 것이라, 시각적 잔결함이 남았다.</p>
+<p>결과: equality 제거 + Projector 재attach로 <strong>Reach 20/20 PASS</strong> 안착. 진동도, 발산도 없이 그리퍼가 동작했다. 다만 "물리적으로 닫는" 게 아니라 "닫힌 것처럼 관절을 세팅"하는 것이라 시각적 잔결함이 남았다.</p>
 <hr>
 <h2>6. 시각 보정 — AimConstraint cosmetic</h2>
-<p>Plan B의 시각 잔결함(손가락이 살짝 어긋나 보임)을 Unity 쪽에서 보정했다. 물리는 그대로 두고, <strong>렌더링만</strong> 맞추는 cosmetic 접근이다.</p>
+<p>Plan B의 시각 잔결함(손가락이 살짝 어긋나 보임)을 Unity 쪽에서 보정했다. 물리는 그대로 두고 <strong>렌더링만</strong> 맞추는 cosmetic 접근이다.</p>
 <ul><li>Unity <strong>Animation Rigging</strong>의 <code>AimConstraint</code>로 손가락 visual을 정렬.</li><li>별도 layer로 격리해 물리(Reach 100%)에 영향 0.</li><li><code>MyCobotGripperAimSetup.cs</code> + 메뉴 "Apply Gripper Aim Cosmetic" (marker 4 + AimConstraint 2).</li></ul>
-<blockquote><p>흥미로운 발견: AimConstraint이 단순 시각 보정을 넘어 <strong>mucujo state에 간접 영향</strong>을 줘서, 나중에 <a href="09-mycobot-push-journey.html">9편</a>의 push 성공률에도 영향을 미친다. "rendering만 고쳤는데 physics 결과가 바뀌는" 미묘한 경계가 여기 있었다.</p></blockquote>
+<blockquote><p>흥미로운 발견: AimConstraint이 단순 시각 보정을 넘어 <strong>mucujo state에 간접 영향</strong>을 줘서 나중에 <a href="09-mycobot-push-journey.html">9편</a>의 push 성공률에도 영향을 미친다. "rendering만 고쳤는데 physics 결과가 바뀌는" 미묘한 경계가 여기 있었다.</p></blockquote>
 <hr>
 <h2>7. 다른 트랙 — PhysX로도 확인하다</h2>
-<p>"MuJoCo만의 문제인가, 아니면 본질인가"를 가리려고, 아예 <strong>PhysX(Unity ArticulationBody)</strong> 로도 같은 그리퍼를 만들어봤다.</p>
+<p>"MuJoCo만의 문제인가, 아니면 본질인가"를 가리려고 아예 <strong>PhysX(Unity ArticulationBody)</strong> 로도 같은 그리퍼를 만들어봤다.</p>
 <p>결론은 <strong>둘 다 본질 한계</strong> 였다.</p>
-<blockquote><p>URDF 트리 구조는 closed-loop(4-bar)를 표현할 수 없다. PhysX에서도 6개 관절을 fixed→revolute(driver + 5 mimic)로 만들어 각 관절각은 정확히 제어됐지만, finger 거리는 close=open=0.08m로 <strong>closure가 안 됐다.</strong> 엔진이 아니라 <em>closed-loop를 트리로 표현하려는 시도</em> 자체의 한계였다.</p></blockquote>
-<p>그런데 PhysX 트랙에서 우회로를 하나 찾았다 — <strong>4-bar mesh는 fixed로 모양만 보존하고, 실제 움직임은 finger를 prismatic으로 단순화.</strong> <code>mycobot_280_physx_4bar_visual.urdf</code>로 open 0.078m → close 0.0346m, <strong>약 -43mm</strong> 가 실제로 줄었다. (함정: ArticulationDrive struct가 매 FixedUpdate 리셋되므로 stiffness/damping/forceLimit를 매 스텝 다시 set해야 했다.)</p>
+<blockquote><p>URDF 트리 구조는 closed-loop(4-bar)를 표현할 수 없다. PhysX에서도 6개 관절을 fixed→revolute(driver + 5 mimic)로 만들어 각 관절각은 정확히 제어됐지만 finger 거리는 close=open=0.08m로 <strong>closure가 안 됐다.</strong> 엔진이 아니라 <em>closed-loop를 트리로 표현하려는 시도</em> 자체의 한계였다.</p></blockquote>
+<p>그런데 PhysX 트랙에서 우회로를 하나 찾았다 — <strong>4-bar mesh는 fixed로 모양만 보존하고 실제 움직임은 finger를 prismatic으로 단순화.</strong> <code>mycobot_280_physx_4bar_visual.urdf</code>로 open 0.078m → close 0.0346m, <strong>약 -43mm</strong> 가 실제로 줄었다. (함정: ArticulationDrive struct가 매 FixedUpdate 리셋되므로 stiffness/damping/forceLimit를 매 스텝 다시 set해야 했다.)</p>
 <p>이 우회로가 결정적 힌트였다.</p>
 <hr>
 <h2>8. 현 정답 — simplified_finger</h2>
@@ -70,13 +70,13 @@ mj_forward(model, data);       // FK 다시 계산</code></pre>
 <pre><code>mycobot_simplified_finger.xml
 ├─ 4-bar 링크들: fixed로 고정 → 모양(visual) 그대로 보존
 └─ left1 / right1 손가락만: prismatic(슬라이드) → gripper_base에 직접 연결</code></pre>
-<ul><li>closed-loop를 <strong>포기</strong>하고, 평행 운동을 단순 슬라이드로 근사.</li><li>4-bar의 <em>외형</em> 은 그대로 유지하므로 보기엔 진짜 4-bar 그리퍼다.</li><li>결과(Unity Plugin 실환경): Open 78mm → Close <strong>37.83mm</strong> → Open 78.03mm <strong>toggle PASS</strong>. 약 <strong>-40.17mm</strong>.</li><li>검증의 일관성: Python −38.38mm, PhysX −43mm, Unity −40.17mm — 세 경로가 일치.</li></ul>
+<ul><li>closed-loop를 <strong>포기</strong>하고 평행 운동을 단순 슬라이드로 근사.</li><li>4-bar의 <em>외형</em> 은 그대로 유지하므로 보기엔 진짜 4-bar 그리퍼다.</li><li>결과(Unity Plugin 실환경): Open 78mm → Close <strong>37.83mm</strong> → Open 78.03mm <strong>toggle PASS</strong>. 약 <strong>-40.17mm</strong>.</li><li>검증의 일관성: Python −38.38mm, PhysX −43mm, Unity −40.17mm — 세 경로가 일치.</li></ul>
 <blockquote><p>사용자의 의도를 정확히 표현한 한 줄: <strong>"모양은 그대로, 움직임만 단순화."</strong> 처음엔 mesh 자체를 box로 바꾸는 단순화를 시도했다가 "그건 의도와 다르다"고 거부당했다. 외형(4-bar mesh)은 살리고 운동학만 슬라이드로 바꾸는 게 정답이었다.</p></blockquote>
-<p>이후 한 body에 X(close) + Z slide를 <strong>composite</strong>로 얹어 좌우 손가락의 평행성을 더 살리고, Look At Constraint로 시각을 마무리하는 변형(<code>GripperOpenCloseSetup.cs</code>)까지 갔다.</p>
+<p>이후 한 body에 X(close) + Z slide를 <strong>composite</strong>로 얹어 좌우 손가락의 평행성을 더 살렸다. 거기에 Look At Constraint로 시각을 마무리한 변형(<code>GripperOpenCloseSetup.cs</code>)까지 갔다.</p>
 <hr>
 <h2>9. 8편 회고 — 본질을 못 이기면 우회하라</h2>
 <ul><li><strong>단순한 동작이 단순한 물리는 아니다.</strong> 4-bar closure는 closed-loop라 트리 기반 모델과 상극.</li><li><strong>진동은 가짜 inertia.</strong> <code>inertiafromgeom="true"</code> + <strong>inertial 삭제</strong>(둘 다 필요).</li><li><strong>표준에도 천장이 있다.</strong> Robotiq 패턴은 spring_link/coupler가 없는 단순화 모델에선 66.7%가 한계.</li><li><strong>솔버가 못 하면 코드가 한다.</strong> GripperMimicProjector(qpos 투영 + <code>qvel=0</code>).</li><li><strong>본질 한계는 우회로.</strong> "모양 보존 + 움직임 단순화"가 −40mm closure를 만들었다. 세 엔진(Python/PhysX/MuJoCo)이 같은 수치로 수렴한 게 정답의 증거.</li></ul>
-<p>이 그리퍼 대장정과 나란히, <strong>밀기(push)</strong> 도 별도의 긴 트랙으로 굴러가고 있었다. <strong>9편</strong>은 그 이야기다 — Phase A에서 Panda push가 95%였는데, 정작 myCobot push는 0%에서 시작해 25 → 50 → 75 → 100%까지 기어오르고, 환경이 바뀌자 다시 67%로 내려앉는다. 그리고 SO-ARM101이 Unity에서 lateral push <strong>100%</strong> 를 찍으며 희망을 보여준다.</p>
+<p>이 그리퍼 대장정과 나란히, <strong>밀기(push)</strong> 도 별도의 긴 트랙으로 굴러가고 있었다. <strong>9편</strong>은 그 이야기다 — Phase A에서 Panda push가 95%였는데, 정작 myCobot push는 0%에서 시작해 25 → 50 → 75 → 100%까지 기어오르고 환경이 바뀌자 다시 67%로 내려앉는다. 그리고 SO-ARM101이 Unity에서 lateral push <strong>100%</strong> 를 찍으며 희망을 보여준다.</p>
 <hr>
 <p><em>다음 편: <a href="09-mycobot-push-journey.html">9편 — mycobot push 67~100% 여정</a></em></p>
 </article>

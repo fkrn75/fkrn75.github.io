@@ -14,14 +14,14 @@
 <nav class="nav"><a href="06-mujoco-phase-a-validation.html">← 6편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="08-mycobot-4bar-gripper-closure.html">8편 →</a></nav>
 <article>
 <h1>7편. Phase B — 로봇 6종 라인업 마이그레이션</h1>
-<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase B (B-0 ~ B-3 + SO-ARM101, 2026-04-26 ~ 06-01) 한 줄 요약: Panda 한 대로 증명했으니, 이제 라인업이다. 재현성을 먼저 못 박고(B-0), Panda → UR5e → Doosan → myCobot → LimoCobot → SO-ARM101을 같은 틀로 옮긴다. URDF→MJCF 자동 변환 파이프라인과, 로봇마다 다른 함정들.</p></blockquote>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase B (B-0 ~ B-3 + SO-ARM101, 2026-04-26 ~ 06-01) 한 줄 요약: Panda 한 대로 증명했으니, 이제 라인업이다. 재현성을 먼저 못 박고(B-0), Panda → UR5e → Doosan → myCobot → LimoCobot → SO-ARM101을 같은 틀로 옮긴다. URDF→MJCF 자동 변환 파이프라인과 로봇마다 다른 함정들.</p></blockquote>
 <hr>
 <h2>1. 한 대의 증명에서 여러 대의 체계로</h2>
 <p><a href="06-mujoco-phase-a-validation.html">6편</a>에서 Panda 1대로 "MuJoCo가 낫다"를 수치로 증명했다. Phase B의 목표는 다르다 — <strong>"새 로봇을 얼마나 적은 비용으로 추가할 수 있는가"</strong>. <a href="03-robot-agnostic-architecture-and-rcab.html">3편</a>의 로봇-독립 철학을, 이번엔 MuJoCo 위에서 다시 세운다.</p>
 <hr>
 <h2>2. B-0 — 재현성을 먼저 박는다</h2>
 <p>라인업을 늘리기 전에, 가장 먼저 한 일은 <strong>재현성 고정</strong>이었다. <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 ArticulationBody를 기각한 이유가 바로 재현성이었으니, MuJoCo에서는 그것부터 증명해야 했다.</p>
-<ul><li>ADR-0010으로 Phase B 마이그레이션 방침을 박제.</li><li>같은 seed·버전으로 두 번 돌려 <strong>trajectory 차이 bit-exact(0mm)</strong> 확인.</li><li>이 시점에 <code>mujoco_poc/</code>(Phase A 실험장)를 freeze하고, 본 프로젝트(<code>PhysicalAI_Sim/</code>)에서 진행하도록 정리.</li></ul>
+<ul><li>ADR-0010으로 Phase B 마이그레이션 방침을 박제.</li><li>같은 seed·버전으로 두 번 돌려 <strong>trajectory 차이 bit-exact(0mm)</strong> 확인.</li><li>이 시점에 <code>mujoco_poc/</code>(Phase A 실험장)를 freeze하고 본 프로젝트(<code>PhysicalAI_Sim/</code>)에서 진행하도록 정리.</li></ul>
 <blockquote><p>재현성을 "나중에 확인할 것"이 아니라 "라인업의 전제"로 둔 게 핵심이다. 데이터가 결정론적이지 않으면 그 위에 쌓는 모든 게 모래성이다.</p></blockquote>
 <hr>
 <h2>3. B-1 — Panda 마이그레이션, 5단계</h2>
@@ -41,20 +41,20 @@ mujoco.mj_resetData(model, data)   # ← 이 한 줄로 46% → 80%</code></pre>
 <h3>삽질: actuator 정렬은 알파벳 순이 아니다</h3>
 <p>UR5e에서 관절이 엉뚱하게 움직였다. 원인은 actuator 매핑이었다.</p>
 <blockquote><p>actuator 정렬은 <strong>알파벳 순도, 선언 순도 아니다.</strong> <code>config.actuatorNames</code>의 <strong>인덱스 순</strong>으로 맞춰야 한다. 이름으로 정렬하면 joint2와 joint10이 뒤바뀌는 식의 사고가 난다. 로봇별 <code>RobotConfig</code>에 명시적 순서를 박는 게 답이었다.</p></blockquote>
-<p>이게 <code>RobotConfig</code> 패턴의 가치를 증명했다. 로봇마다 다른 "순서"를 코드가 아니라 데이터로 들고 있으니, 새 로봇은 SO만 채우면 됐다.</p>
+<p>이게 <code>RobotConfig</code> 패턴의 가치를 증명했다. 로봇마다 다른 "순서"를 코드가 아니라 데이터로 들고 있으니 새 로봇은 SO만 채우면 됐다.</p>
 <hr>
 <h2>5. B-3 — URDF→MJCF 자동 변환 파이프라인</h2>
-<p>세 번째부터는 로봇 자산(URDF) 자체가 제각각이었다. 수작업 변환은 한계라, <strong>자동 변환 파이프라인</strong>을 만들었다.</p>
+<p>세 번째부터는 로봇 자산(URDF) 자체가 제각각이었다. 수작업 변환은 한계라 <strong>자동 변환 파이프라인</strong>을 만들었다.</p>
 <h3>Doosan M0609 + Robotiq 2F-85</h3>
 <pre><code>URDF → (urdf_to_mjcf_doosan.py: MjSpec) → MJCF
         ├─ DAE 메시 → OBJ 자동 변환
         └─ mimic 관절 5건 자동 처리 (그리퍼 연동)</code></pre>
 <ul><li>Reach <strong>20/20 = 100%</strong>.</li><li>함정: 그리퍼 cylinder가 화면을 가렸다. → MJCF에서 <code>group="3"</code> 으로 두면 <strong>Plugin이 자동으로 visual을 숨기되 collision은 보존</strong>한다. (시각/충돌 분리의 깔끔한 활용.)</li></ul>
 <h3>myCobot 280 — 분리형 URDF와 mesh scale 지옥</h3>
-<p>myCobot은 URDF가 <strong>분리형</strong>(여러 파일)이고, mesh 단위가 <strong>mm/m 혼재</strong>였다.</p>
+<p>myCobot은 URDF가 <strong>분리형</strong>(여러 파일)이고 mesh 단위가 <strong>mm/m 혼재</strong>였다.</p>
 <ul><li><code>step0_merge</code>로 분리형 URDF를 하나로 통합.</li><li><strong>mesh scale 자동 감지</strong> — 어떤 메시는 mm, 어떤 건 m. 바운딩 박스 크기로 단위를 추정해 자동 보정.</li><li>Reach <strong>20/20 = 100%</strong>. (단, link1~5 visual mesh가 안 보이는 잔여 이슈는 남았다 — base+gripper만 표시.)</li></ul>
 <h3>LimoCobot — 5번째 로봇</h3>
-<p>myCobot + parallel gripper + Camera_flange 구성. 여기서 로봇 식별의 미묘함을 배웠다. 동일 joint name을 가진 씬은 격리해야 하고, parallel/up 그리퍼 구분은 <strong>정면 줌(front view)</strong> 으로 봐야 확실했다.</p>
+<p>myCobot + parallel gripper + Camera_flange 구성. 여기서 로봇 식별의 미묘함을 배웠다. 동일 joint name을 가진 씬은 격리해야 하고 parallel/up 그리퍼 구분은 <strong>정면 줌(front view)</strong> 으로 봐야 확실했다.</p>
 <hr>
 <h2>6. SO-ARM101 — 6번째, LeRobot 표준 로봇</h2>
 <p>마지막은 LeRobot 생태계의 표준 로봇 <strong>SO-ARM101</strong>. VLA(<a href="10-vla-data-generation-4gate.html">10편</a>)를 내다본 선택이었다.</p>
@@ -66,7 +66,7 @@ mujoco.mj_resetData(model, data)   # ← 이 한 줄로 46% → 80%</code></pre>
 <hr>
 <h2>8. 7편 회고</h2>
 <ul><li><strong>재현성을 전제로.</strong> B-0의 bit-exact 0mm가 라인업 전체의 신뢰를 떠받친다.</li><li><strong>차이는 코드가 아니라 데이터로.</strong> <code>RobotConfig</code>(SO)에 로봇별 순서·이름을 박으니 새 로봇은 SO만 채우면 됐다.</li><li><strong>자동화가 곧 확장성.</strong> URDF→MJCF 변환(MjSpec, DAE→OBJ, mimic, scale 감지)을 자동화하자 로봇 추가 비용이 급감했다.</li><li><strong>포맷의 함정.</strong> binary vs ASCII STL, mm vs m, group="3" visual/collision 분리 — 디테일이 시간을 잡아먹는다.</li><li><strong><code>mj_resetData</code>.</strong> multi-trial 검증의 필수. 46%→80%.</li></ul>
-<p>여기까지가 순탄한 라인업이었다. 그러나 myCobot의 <strong>4-bar 그리퍼</strong> 하나가, 이 프로젝트에서 가장 길고 깊은 삽질의 늪으로 우리를 끌고 들어간다. <strong>8편</strong>은 그 대장정 — 평행 그리퍼를 닫으려는 한 가지 목표를 두고, 6주에 걸쳐 십수 가지 방법을 시도한 기록이다.</p>
+<p>여기까지가 순탄한 라인업이었다. 그러나 myCobot의 <strong>4-bar 그리퍼</strong> 하나가, 이 프로젝트에서 가장 길고 깊은 삽질의 늪으로 우리를 끌고 들어간다. <strong>8편</strong>은 그 대장정 — 평행 그리퍼를 닫으려는 한 가지 목표를 두고 6주에 걸쳐 십수 가지 방법을 시도한 기록이다.</p>
 <hr>
 <p><em>다음 편: <a href="08-mycobot-4bar-gripper-closure.html">8편 — myCobot 4-bar 그리퍼 closure 대장정</a></em></p>
 </article>

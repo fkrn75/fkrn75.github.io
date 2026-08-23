@@ -18,7 +18,7 @@
 <hr>
 <h2>1. 처음의 목표로 돌아오다</h2>
 <p><a href="01-rcab-era-rendering-and-data-pipeline.html">1편</a>의 출발점은 "로봇 AI 학습 데이터를 싸게 대량 생산한다"였다. 9편을 지나오며 우리는 그걸 만들 <strong>엔진(MuJoCo)</strong> 과 <strong>로봇(SO-ARM101)</strong> 을 확보했다. 이제 마지막 질문이다 — <em>이 데이터로 실제 VLA를 학습시킬 수 있는가.</em></p>
-<p><strong>VLA(Vision-Language-Action)</strong> 는 이미지와 자연어 지시를 받아 로봇 행동을 출력하는 모델이다. <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 심은 복선이 여기서 회수된다 — <strong>Gemini Robotics SDK가 MuJoCo를 1st-party로 지원</strong>한다. 우리가 MuJoCo로 데이터를 만들면, 그 데이터를 먹는 쪽과 엔진이 같아진다. "Gemini 두뇌 + MuJoCo 정본 몸"이라는 그림이다.</p>
+<p><strong>VLA(Vision-Language-Action)</strong> 는 이미지와 자연어 지시를 받아 로봇 행동을 출력하는 모델이다. <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 심은 복선이 여기서 회수된다 — <strong>Gemini Robotics SDK가 MuJoCo를 1st-party로 지원</strong>한다. 우리가 MuJoCo로 데이터를 만들면 그 데이터를 먹는 쪽과 엔진이 같아진다. "Gemini 두뇌 + MuJoCo 정본 몸"이라는 그림이다.</p>
 <hr>
 <h2>2. 두 진실의 정리 — ADR-0012</h2>
 <p>Phase A/B를 지나며 프로젝트엔 <strong>두 개의 물리 스택</strong>이 공존하게 됐다.</p>
@@ -44,7 +44,7 @@
 G2  round-trip   qpos로 ACT 학습 → 추론 → MuJoCo 실행 복귀      ⏳
 G3  이중성 ADR    좌표/feature 정의 엄밀화, action space 확정    ⏳
 G4  스케일        에피소드 대량 생성 → 학습 데이터 납품          ⏳</code></pre>
-<ul><li><strong>G2(round-trip)</strong> 가 다음 관문이다. MuJoCo native qpos로 ACT(모방학습 정책)를 학습시키고, 추론 결과를 다시 MuJoCo에서 실행해 "데이터 → 모델 → 행동"의 고리가 닫히는지 본다. 여기서 가장 큰 리스크는 <strong>좌표계 혼동</strong> — 그래서 <code>docs/vla_poc_schema.md</code>의 feature 정의를 엄밀화하는 게 필수다.</li><li><strong>G3 → G4</strong> 로 가며 이중성을 정리하고, 마침내 대량 생성으로 스케일한다.</li></ul>
+<ul><li><strong>G2(round-trip)</strong> 가 다음 관문이다. MuJoCo native qpos로 ACT(모방학습 정책)를 학습시키고 추론 결과를 다시 MuJoCo에서 실행해 "데이터 → 모델 → 행동"의 고리가 닫히는지 본다. 여기서 가장 큰 리스크는 <strong>좌표계 혼동</strong> — 그래서 <code>docs/vla_poc_schema.md</code>의 feature 정의를 엄밀화하는 게 필수다.</li><li><strong>G3 → G4</strong> 로 가며 이중성을 정리하고 마침내 대량 생성으로 스케일한다.</li></ul>
 <hr>
 <h2>5. 좌표 원칙 — swap하지 말 것</h2>
 <p>2기 내내 우리를 괴롭힌 건 <strong>Unity ↔ MuJoCo 좌표 변환</strong>이었다(Unity는 Y-up 좌상, MuJoCo는 Z-up 우상). <a href="07-phase-b-robot-lineup.html">블로그 곳곳</a>의 함정 절반이 이 swap에서 나왔다.</p>

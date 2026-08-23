@@ -21,15 +21,15 @@
 <hr>
 <h2>2. 멀티로봇 동시 운영</h2>
 <h3>4대 동시 Pick&amp;Place</h3>
-<p>서로 다른 로봇 <strong>4대(myCobot + KUKA + UR5e + Panda)</strong> 가 한 씬에서 동시에 Pick&amp;Place를 수행했다(Stage 7-1, 2026-04-01). 핵심은 로봇별 전용 코드 없이, 3편의 범용 컴포넌트(<code>PickPlaceExpert</code>, <code>ECSArmController</code>, <code>RCABVisualSync</code>)를 그대로 4벌 붙였다는 점이다.</p>
+<p>서로 다른 로봇 <strong>4대(myCobot + KUKA + UR5e + Panda)</strong> 가 한 씬에서 동시에 Pick&amp;Place를 수행했다(Stage 7-1, 2026-04-01). 핵심은 로봇별 전용 코드 없이 3편의 범용 컴포넌트(<code>PickPlaceExpert</code>, <code>ECSArmController</code>, <code>RCABVisualSync</code>)를 그대로 4벌 붙였다는 점이다.</p>
 <h3>10대 추론 + 그리퍼 카메라</h3>
-<p>추론 데모에서는 <strong>10대를 격자(5×2)로 배치</strong>(<code>MultiRobotInferenceSetup</code>)하고, 각 로봇의 그리퍼 시점 카메라(128×128)로 이미지를 수집했다.</p>
+<p>추론 데모에서는 <strong>10대를 격자(5×2)로 배치</strong>(<code>MultiRobotInferenceSetup</code>)하고 각 로봇의 그리퍼 시점 카메라(128×128)로 이미지를 수집했다.</p>
 <ul><li>로봇별 <code>robot_N/</code> 폴더에 프레임 + <code>metadata.csv</code>(관절각·EE·목표·타임스탬프)</li><li>버그 수정: <code>ECSArmController</code>의 <code>RobotId</code>가 0으로 고정돼 멀티로봇이 섞이던 문제 → robotId 동적 매칭</li><li>검증: 10대 100% 성공, robot_0 기준 <strong>1,787장</strong> 수집</li></ul>
 <hr>
 <h2>3. 새 태스크 — 분류와 전달</h2>
 <p>집기(Pick&amp;Place)를 넘어 두 가지 태스크를 추가했다.</p>
 <table><thead><tr><th>태스크</th><th>내용</th><th>결과</th></tr></thead><tbody><tr><td><strong>Sorting</strong> (F3)</td><td>3색 큐브를 색깔별로 분류</td><td>100% (Phase C, 2026-04-02)</td></tr><tr><td><strong>Handover</strong> (F12)</td><td>로봇 A가 집어 로봇 B에게 전달</td><td>Doosan M0609 Receiver, TableRelay 성공</td></tr></tbody></table>
-<p>Handover가 특히 까다로웠다. 두 로봇의 좌표·타이밍·잡기 인계가 맞물려야 한다. <strong>27-phase 상태기계</strong>로 접근→정렬→전달→해제를 단계화했고, Receiver를 Doosan M0609로 교체(v13)하며 안정화했다. 방안 A(TCP 피드백 보정)로 <strong>45° 기울기 + 2단계 접근</strong>을 써서 TCP 4mm 정확도를 달성했다.</p>
+<p>Handover가 특히 까다로웠다. 두 로봇의 좌표·타이밍·잡기 인계가 맞물려야 한다. <strong>27-phase 상태기계</strong>로 접근→정렬→전달→해제를 단계화했고 Receiver를 Doosan M0609로 교체(v13)하며 안정화했다. 방안 A(TCP 피드백 보정)로 <strong>45° 기울기 + 2단계 접근</strong>을 써서 TCP 4mm 정확도를 달성했다.</p>
 <hr>
 <h2>4. 1,001 에피소드 — "데이터 회사"의 실체</h2>
 <p><a href="02-first-robot-arm-and-rl-pipeline.html">2편</a>에서 정한 정체성("우리는 데이터 생산 도구")을 수치로 증명한 단계다.</p>
@@ -45,7 +45,7 @@ held = arm.IsGrasping;
 
 // ✅ object별 판정 — 이 큐브가 그 EE에 잡혔을 때만
 held = (arm.GraspedObjectEntity == thisCubeEntity);</code></pre>
-<blockquote><p>이 버그는 AI 3종(Gemini/Claude/OpenAI)에게 동시에 물어 교차검증했는데, <strong>OpenAI만 "held가 robot별이라 그렇다"</strong> 는 핵심을 짚었다. 여러 모델에 같은 문제를 던지는 건 의외로 값싼 디버깅이다.</p></blockquote>
+<blockquote><p>이 버그는 AI 3종(Gemini/Claude/OpenAI)에게 동시에 물어 교차검증했는데 <strong>OpenAI만 "held가 robot별이라 그렇다"</strong> 는 핵심을 짚었다. 여러 모델에 같은 문제를 던지는 건 의외로 값싼 디버깅이다.</p></blockquote>
 <h3>② 색이 깜빡이고 프레임이 튄다</h3>
 <pre><code class="language-csharp">rend.material.color = c;   // ❌ Material 인스턴스 복제 → 누수 → 웹 GC 스파이크 → 렌더 스킵</code></pre>
 <p>→ <a href="01-rcab-era-rendering-and-data-pipeline.html">1편</a>과 동일한 처방: <strong><code>MaterialPropertyBlock</code> + <code>_BaseColor</code></strong>. 이 규칙이 또 우리를 구했다.</p>
@@ -60,12 +60,12 @@ async Task BroadcastAsync() { ... }   // ✅ async Task + fire-and-forget</code>
 <hr>
 <h2>6. 무대 뒤의 그림자 — Push가 안 된다</h2>
 <p>화려한 시연 뒤에서, 한 가지 태스크만 유독 망가져 있었다. <strong>밀기(Push)</strong> 다.</p>
-<ul><li>Pick&amp;Place·Sorting·Handover는 잘 됐다. 그런데 Push는 시연용으로 겨우 <strong>10~20%</strong>.</li><li>원인은 RCAB의 본질에 있었다. RCAB은 관절을 <strong>운동학적으로 위치 설정(Kinematic teleport)</strong> 한다. 물체를 "민다"는 건 <strong>접촉력(contact force)</strong> 의 문제인데, teleport 방식엔 안정적 접촉력이 없다.</li><li>물체를 EE 위치에 강제 보정하는 programmatic 우회로 수치를 올려봤지만, 그건 물리가 아니라 <strong>스크립트 편법</strong>이었다.</li></ul>
-<p>이때까지도 "파라미터를 더 만지면 되겠지" 했다. 하지만 <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 밝혀지듯, 이건 <strong>튜닝으로 풀리는 문제가 아니었다.</strong> 아키텍처의 한계였다.</p>
+<ul><li>Pick&amp;Place·Sorting·Handover는 잘 됐다. 그런데 Push는 시연용으로 겨우 <strong>10~20%</strong>.</li><li>원인은 RCAB의 본질에 있었다. RCAB은 관절을 <strong>운동학적으로 위치 설정(Kinematic teleport)</strong> 한다. 물체를 "민다"는 건 <strong>접촉력(contact force)</strong> 의 문제인데 teleport 방식엔 안정적 접촉력이 없다.</li><li>물체를 EE 위치에 강제 보정하는 programmatic 우회로 수치를 올려봤지만 그건 물리가 아니라 <strong>스크립트 편법</strong>이었다.</li></ul>
+<p>이때까지도 "파라미터를 더 만지면 되겠지" 했다. 하지만 <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 밝혀지듯 이건 <strong>튜닝으로 풀리는 문제가 아니었다.</strong> 아키텍처의 한계였다.</p>
 <hr>
 <h2>7. 4편 회고</h2>
 <ul><li><strong>범용 컴포넌트의 보상.</strong> 4대·10대 멀티로봇을 전용 코드 없이 올린 건 3편의 추상화 덕분이었다.</li><li><strong>분리 아키텍처의 청구서.</strong> 브라우저 안정화 버그는 전부 "서버↔클라이언트 경계"에서 나왔다.</li><li><strong>여러 AI에 물어라.</strong> held 버그는 OpenAI만 짚었다. 교차검증은 싸다.</li><li><strong>그림자를 직시하라.</strong> Push 10~20%는 "더 튜닝하면 된다"가 아니라 "엔진을 바꿔야 한다"의 신호였다.</li></ul>
-<p>여기까지가 <strong>1기 — ECS/RCAB 시대</strong>의 마지막이다. 21종 로봇, 1,001 에피소드, 브라우저 데모까지 — 많은 걸 이뤘지만, Push라는 벽 앞에서 더 근본적인 질문이 떠올랐다. <strong>5편</strong>은 이 시리즈의 전환점이다: <em>"잘 돌아가는 1기를 왜 버리고, 물리 엔진을 통째로 MuJoCo로 갈아치웠는가."</em></p>
+<p>여기까지가 <strong>1기 — ECS/RCAB 시대</strong>의 마지막이다. 21종 로봇, 1,001 에피소드, 브라우저 데모까지 — 많은 걸 이뤘지만 Push라는 벽 앞에서 더 근본적인 질문이 떠올랐다. <strong>5편</strong>은 이 시리즈의 전환점이다: <em>"잘 돌아가는 1기를 왜 버리고, 물리 엔진을 통째로 MuJoCo로 갈아치웠는가."</em></p>
 <hr>
 <p><em>다음 편: <a href="05-rcab-limits-and-mujoco-migration.html">5편 — 벽에 부딪히다: RCAB push의 한계와 MuJoCo 전환</a></em></p>
 </article>

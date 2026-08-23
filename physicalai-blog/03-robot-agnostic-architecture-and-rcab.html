@@ -14,7 +14,7 @@
 <nav class="nav"><a href="02-first-robot-arm-and-rl-pipeline.html">← 2편</a> <span>·</span> <a href="index.html">목차</a> <span>·</span> <a href="04-multirobot-sorting-handover-browser-demo.html">4편 →</a></nav>
 <article>
 <h1>3편. 하나를 위한 설계, 스물하나를 위한 설계 — 로봇-독립 아키텍처와 RCAB 물리</h1>
-<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 6 (2026-03) 한 줄 요약: Panda 한 대는 됐다. 그런데 고객 로봇은 제각각이다. URDF 하나로 어떤 팔이든 붙는 구조를 만들고, PhysX+ECS 이중 물리 문제를 풀기 위해 자체 물리(RCAB)를 도입한다. 로봇은 21종이 된다.</p></blockquote>
+<blockquote><p>시리즈: <a href="index.html">Unity로 Physical AI 시뮬레이터를 만들며</a> 범위: Phase 6 (2026-03) 한 줄 요약: Panda 한 대는 됐다. 그런데 고객 로봇은 제각각이다. URDF 하나로 어떤 팔이든 붙는 구조를 만들고 PhysX+ECS 이중 물리 문제를 풀기 위해 자체 물리(RCAB)를 도입한다. 로봇은 21종이 된다.</p></blockquote>
 <hr>
 <h2>1. 1대를 위한 코드는 21대 앞에서 무너진다</h2>
 <p><a href="02-first-robot-arm-and-rl-pipeline.html">2편</a>에서 Panda 한 대를 세웠다. 그런데 우리 정체성은 "데이터 생산 도구"다. 고객마다 로봇이 다르다 — Panda, UR5e, KUKA, myCobot, Doosan… 로봇마다 전용 스크립트를 새로 짜면, 코드는 21배로 불어나고 유지보수는 불가능해진다.</p>
@@ -45,7 +45,7 @@ RobotSetup (단일 진입점) → Spawner/Controller/VisualSync를 한 번에 �
 <h2>3. 이중 물리 문제 — PhysX와 ECS가 싸우다</h2>
 <p>여기서 가장 깊은 기술적 늪을 만난다. 로봇을 ECS(DOTS)로 옮기려 하자, <strong>두 물리 엔진이 충돌</strong>했다.</p>
 <ul><li>Unity의 <code>ArticulationBody</code>는 <strong>PhysX</strong> 기반이다.</li><li>우리는 성능을 위해 <strong>ECS + Havok</strong>으로 가려 했다.</li><li>둘을 같이 돌리니 좌표 변환이 누적되고, 결정적으로 <strong>Havok solver가 런타임에 바뀐 <code>PhysicsJoint</code> 타깃을 무시</strong>했다. 모터 명령이 먹히지 않았다.</li></ul>
-<p><code>FixedJoint</code> 생성/파괴는 동작했지만, 질량비 20000:1 + 프레임 불일치로 Transport 단계에서 <strong>NaN</strong>이 터졌다.</p>
+<p><code>FixedJoint</code> 생성/파괴는 동작했지만 질량비 20000:1 + 프레임 불일치로 Transport 단계에서 <strong>NaN</strong>이 터졌다.</p>
 <h3>해법 — RCAB: 모터는 우리가, 충돌은 Havok이</h3>
 <p>결론은 <strong>역할 분리</strong>였다. 자체 물리 레이어 <strong>RCAB</strong>(이 프로젝트에서는 "PD 서보 + FK"를 뜻한다 — 학술적 Featherstone과는 다르다. 이 명명이 훗날 <a href="05-rcab-limits-and-mujoco-migration.html">5편</a>에서 정확히 문제가 된다)을 만들었다.</p>
 <pre><code>RCABRuntimeSpawner → RCAB 엔티티 체인 (PhysicsBody/Joint 없음!)
@@ -75,13 +75,13 @@ RobotSetup (단일 진입점) → Spawner/Controller/VisualSync를 한 번에 �
 <p>이걸 가능하게 한 건 코드가 아니라 <strong>규칙</strong>이었다.</p>
 <blockquote><p>🔴 <strong>범용 시스템 재사용 원칙</strong>: 이미 범용으로 만든 시스템이 있으면 <em>반드시</em> 그것을 쓴다. 로봇별 전용 스크립트를 새로 만들지 않는다.</p></blockquote>
 <h3>위반 사례 (2026-03-15) — 규칙은 피로 적힌다</h3>
-<p>UR5e를 붙이면서, 범용 <code>PickPlaceExpert</code>를 두고 <code>UR5eReachTarget</code>에 Reach→하강→Grasp→Place를 <strong>처음부터 다시 구현</strong>한 일이 있었다. 결과는:</p>
+<p>UR5e를 붙이면서 범용 <code>PickPlaceExpert</code>를 두고 <code>UR5eReachTarget</code>에 Reach→하강→Grasp→Place를 <strong>처음부터 다시 구현</strong>한 일이 있었다. 결과는:</p>
 <ul><li>코드 중복</li><li>ECS 잡기 미동작 (범용 경로가 아니라서)</li><li>시간 낭비</li></ul>
 <p>이 사건 이후 "검증용 스크립트에 기능을 계속 덧붙이지 말 것(scope 확장 금지)"이 명문 규칙이 됐다. <strong>추상화는 만들어 두는 것보다 지키는 게 어렵다.</strong></p>
 <hr>
 <h2>6. 3편 회고</h2>
 <ul><li><strong>로봇은 인터페이스 뒤로.</strong> <code>IRobotController</code> + <code>RobotSetupProfile</code>로 "URDF 하나면 붙는" 구조.</li><li><strong>싸우는 두 물리는 역할을 나눈다.</strong> 모터는 RCAB(PD+FK), 충돌·물체는 Havok. <code>FixedJoint</code> 대신 직접 위치 추적으로 NaN을 0으로.</li><li><strong>반복은 에디터 타임으로, 부호는 데이터로.</strong> Sign flip baking으로 런타임 좌표 변환을 0회로.</li><li><strong>재사용 원칙은 규칙으로 강제.</strong> 추상화를 깨는 건 늘 "이번 한 번만"이다.</li></ul>
-<p>여기까지가 "한 대를 잘 만드는" 단계에서 "여러 대를 같은 틀로 굴리는" 단계로의 도약이었다. <strong>4편</strong>에서는 이 21종을 무대에 올린다 — <strong>멀티로봇 동시 시연, 색깔 분류(Sorting), 로봇 간 물체 전달(Handover)</strong>, 그리고 1,001 에피소드 데이터 수집과 브라우저 데모를 안정화하는 과정이다. 그러나 그 화려한 무대 뒤에서 RCAB의 한 가지 약점이 점점 또렷해진다 — <strong>밀기(Push)</strong> 다.</p>
+<p>여기까지가 "한 대를 잘 만드는" 단계에서 "여러 대를 같은 틀로 굴리는" 단계로 넘어가는 도약이었다. <strong>4편</strong>에서는 이 21종을 무대에 올린다 — <strong>멀티로봇 동시 시연, 색깔 분류(Sorting), 로봇 간 물체 전달(Handover)</strong>, 그리고 1,001 에피소드 데이터 수집과 브라우저 데모를 안정화하는 과정이다. 그러나 그 화려한 무대 뒤에서 RCAB의 한 가지 약점이 점점 또렷해진다 — <strong>밀기(Push)</strong> 다.</p>
 <hr>
 <p><em>다음 편: <a href="04-multirobot-sorting-handover-browser-demo.html">4편 — 멀티로봇·Sorting·Handover·브라우저 시연</a></em></p>
 </article>
