@@ -2075,7 +2075,7 @@ pip install ... ; echo EXIT=$?      # $? 가 명령 작성 시점에 전개돼 E
 <p>계획은 Phase 0(재학습 없이 이식만) → Phase 1(학습 파이프라인 왕복 확인) → Phase 2(실제 학습)로 잡았다. 이 편은 Phase 0이다.</p>
 <hr>
 <h2>2. 없는 걸 찾느라 반나절</h2>
-<p>첫 지시는 "URDF 받아서 임포트"였다. 우리 파이프라인은 URDF를 잘 먹는다. <a href="#ch-07">7편</a>에서 URDF를 MJCF로 바꾸는 경로까지 만들어 뒀으니까.</p>
+<p>처음에는 URDF를 찾았다. 우리 파이프라인은 URDF를 잘 먹는다. <a href="#ch-07">7편</a>에서 URDF를 MJCF로 바꾸는 경로까지 만들어 뒀으니까.</p>
 <p>그런데 없었다. 저장소 세 개를 다 뒤졌는데 <code>.urdf</code> 파일이 0건이다. 처음엔 내가 못 찾는 줄 알았다. 설정 파일을 열고 나서야 이유를 봤다.</p>
 <pre><code class="language-json">// config_mjcf_*.json
 { "outputFormat": "mujoco" }</code></pre>
